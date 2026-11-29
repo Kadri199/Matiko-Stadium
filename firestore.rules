@@ -161,6 +161,16 @@ service cloud.firestore {
 
     // Everything else remains closed until its data model and permissions
     // are implemented deliberately.
+    // Private in-profile notifications: owner creates them; each team reads and marks only its own.
+    match /notifications/{notificationId} {
+      allow create, delete: if isOwner();
+      allow read: if isOwner() || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow update: if signedIn()
+        && resource.data.userUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+        && request.resource.data.read is bool;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
