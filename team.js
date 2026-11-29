@@ -25,7 +25,8 @@ async function setupTeamPushNotifications(){
   // Push notifications are available only inside the installed Android app.
   if(!window.Capacitor?.isNativePlatform?.())return;
   try{
-    const { PushNotifications } = await import("https://cdn.jsdelivr.net/npm/@capacitor/push-notifications@7.0.0/+esm");
+    const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+    if(!PushNotifications)throw new Error("Push Notifications plugin is not available in this app build.");
     await PushNotifications.addListener("registration",async token=>{
       try{
         await setDoc(doc(db,"users",currentUser.uid,"deviceTokens",token.value),{
