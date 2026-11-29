@@ -20,6 +20,28 @@ const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;"
 function showMessage(id, value, error=false) {
   const el=$(id); el.textContent=value; el.style.color=error?"#a34d43":"#16704d";
 }
+
+function watchTeamNotifications(){
+  const host=$("teamNotifications");
+  if(!host||!currentUser)return;
+  onSnapshot(query(collection(db,"notifications"),where("userUid","==",currentUser.uid)),snapshot=>{
+    const items=snapshot.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+    const unread=items.filter(item=>item.data().read!==true).length;
+    $("notificationCount").textContent=unread;
+    $("notificationCount").classList.toggle("hidden",unread===0);
+    host.innerHTML="";
+    if(!items.length){host.innerHTML='<div class="empty">لا توجد إشعارات حالياً. ستظهر هنا موافقات الحجوزات والتنبيهات الجديدة.</div>';return;}
+    items.forEach(item=>{
+      const d=item.data(),card=document.createElement("article");card.className="team-notification"+(d.read===true?" is-read":"");
+      const content=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("p"),date=document.createElement("small");
+      title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"لديك تحديث جديد.";
+      date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
+      content.append(title,body,date);card.append(content);
+      if(d.read!==true){const mark=document.createElement("button");mark.type="button";mark.className="btn btn-outline notification-read-btn";mark.textContent="تمت القراءة";mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true});}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});card.append(mark);}
+      host.append(card);
+    });
+  },error=>showMessage("pageMessage","تعذر تحميل الإشعارات: "+error.message,true));
+}
 function openChallengeChat(challengeId, challengeTitle, senderName){
   const overlay=document.createElement("div");
   overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
@@ -78,7 +100,8 @@ function challengeCard(item, own=false) {
           status:"accepted",acceptedByUid:currentUser.uid,acceptedByName:profile.fullName,acceptedAt:serverTimestamp()
         });
         showMessage("pageMessage","تم قبول التحدي. سيظهر ضمن تحدياتك.");
-        await Promise.all([loadChallenges(),loadTeamMatches()]);
+        watchTeamNotifications();
+    await Promise.all([loadChallenges(),loadTeamMatches()]);
       }catch(e){btn.disabled=false;showMessage("pageMessage","تعذر قبول التحدي: "+e.message,true);}
     });
     actions.append(btn);
