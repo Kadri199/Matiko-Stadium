@@ -420,10 +420,11 @@ function openAdminDirectChat(teamUid,teamName){
   const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.placeholder="اكتب رد الإدارة...";input.required=true;input.style.cssText="flex:1;min-width:0;resize:vertical;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px/1.7 Cairo,sans-serif";
   const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.style.cssText="border:0;border-radius:10px;padding:10px 16px;background:#116149;color:#fff;font:800 13px Cairo,sans-serif";form.append(input,send);
   panel.append(head,subtitle,messages,form);overlay.append(panel);document.body.append(overlay);
-  let unsubscribe=null,closed=false;
+  let unsubscribe=null,closed=false,conversationHasMessages=null;
   const finish=()=>{if(closed)return;closed=true;unsubscribe?.();document.removeEventListener("keydown",onKey);overlay.remove();};
   const onKey=e=>{if(e.key==="Escape")finish();};close.addEventListener("click",finish);overlay.addEventListener("click",e=>{if(e.target===overlay)finish();});document.addEventListener("keydown",onKey);
   unsubscribe=onSnapshot(collection(db,"adminConversations",teamUid,"messages"),snap=>{
+    conversationHasMessages=!snap.empty;
     const docs=snap.docs.sort((a,b)=>(a.data().createdAt?.seconds||0)-(b.data().createdAt?.seconds||0));messages.innerHTML="";
     if(!docs.length){const empty=document.createElement("p");empty.textContent="لا توجد رسائل بعد. يمكنك بدء المحادثة.";empty.style.cssText="text-align:center;color:#718078;font-size:13px;margin:auto";messages.append(empty);}
     docs.forEach(item=>{const d=item.data(),bubble=document.createElement("article");bubble.style.cssText="max-width:88%;align-self:"+(d.senderUid===OWNER_UID?"flex-start":"flex-end")+";background:"+(d.senderUid===OWNER_UID?"#e2f3e9":"#fff")+";border:1px solid #dce8df;border-radius:12px;padding:8px 11px";
@@ -432,7 +433,23 @@ function openAdminDirectChat(teamUid,teamName){
       const time=document.createElement("small");time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";time.style.cssText="display:block;color:#87948b;font-size:10px;margin-top:4px";bubble.append(who,body,time);messages.append(bubble);
     });messages.scrollTop=messages.scrollHeight;
   },error=>{messages.innerHTML="";const msg=document.createElement("p");msg.textContent="تعذر تحميل المحادثة: "+error.message;messages.append(msg);});
-  form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const messagesRef=collection(db,"adminConversations",teamUid,"messages");const previous=await getDocs(messagesRef);await addDoc(messagesRef,{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});if(previous.empty)await createFirstChatPushNotifications("adminDirect",teamUid,OWNER_UID,"إدارة الملعب",[teamUid],value);input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();const value=input.value.trim();if(!value)return;
+    send.disabled=true;
+    try{
+      const isFirstMessage=conversationHasMessages===false;
+      await addDoc(collection(db,"adminConversations",teamUid,"messages"),{
+        senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()
+      });
+      conversationHasMessages=true;
+      input.value="";
+      if(isFirstMessage){
+        try{await createFirstChatPushNotifications("adminDirect",teamUid,OWNER_UID,"إدارة الملعب",[teamUid],value);}
+        catch(pushError){console.warn("Message sent, but first-chat push notification failed:",pushError);}
+      }
+    }catch(error){alert("تعذر إرسال الرسالة: "+error.message);}
+    finally{send.disabled=false;input.focus();}
+  });
 }
 let adminDirectMessagesUnsubscribe=null;
 function watchAdminDirectMessages(){
