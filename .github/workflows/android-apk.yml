@@ -51,6 +51,7 @@ jobs:
               icon.save(folder / "ic_launcher_round.png")
           for density, size in [("mdpi",108),("hdpi",162),("xhdpi",216),("xxhdpi",324),("xxxhdpi",432)]:
               folder = res / f"mipmap-{density}"
+              folder.mkdir(parents=True, exist_ok=True)
               fg = Image.new("RGBA",(size,size),(0,0,0,0))
               side = int(size * 0.74)
               artwork = src.resize((side,side), Image.Resampling.LANCZOS)
@@ -69,16 +70,66 @@ jobs:
           (values / "ic_launcher_background.xml").write_text(
               '<resources><color name="ic_launcher_background">#041426</color></resources>')
           PY
-      - name: Build APK
+      - name: Prepare permanent Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          python - <<'PY'
+          import base64, os
+          from pathlib import Path
+          data = base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
+          if not data:
+              raise SystemExit("The Android keystore secret is empty.")
+          target = Path("android/app/release-key.jks")
+          target.write_bytes(data)
+          print("Release keystore decoded successfully.")
+          PY
+      - name: Configure and build signed release APK
+        env:
+          ANDROID_KEYSTORE_FILE: release-key.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          APP_VERSION_CODE: ${{ 1000 + github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          gradle = path.read_text()
+          version_code = os.environ["APP_VERSION_CODE"]
+          version_name = os.environ["APP_VERSION_NAME"]
+          gradle, n_code = re.subn(r'versionCode\\s+\\d+', f'versionCode {version_code}', gradle, count=1)
+          gradle, n_name = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{version_name}"', gradle, count=1)
+          if not n_code or not n_name:
+              raise SystemExit("Could not safely set Android versionCode/versionName.")
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+          if "signingConfigs {" not in gradle:
+              gradle = gradle.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
+          gradle, n_release = re.subn(r'(release\\s*\\{)', r'\\1\\n            signingConfig signingConfigs.release', gradle, count=1)
+          if not n_release:
+              raise SystemExit("Could not attach the release signing configuration.")
+          path.write_text(gradle)
+          print(f"Configured signed APK version {version_name} (code {version_code}).")
+          PY
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleRelease --stacktrace
       - name: Publish APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-apk-v1
+          tag_name: android-v${{ github.run_number }}
           name: Matiko Stadium Android App
           make_latest: true
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/release/app-release.apk
           fail_on_unmatched_files: true
