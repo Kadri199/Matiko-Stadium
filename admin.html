@@ -22,6 +22,7 @@
       <button class="nav-item" data-panel="schedule">◷ <span>جدول المواعيد</span></button>
       <button class="nav-item" data-panel="bookings">▣ <span>طلبات الحجز</span></button>
       <button class="nav-item" data-panel="challenges">⚑ <span>التحديات</span></button>
+      <button class="nav-item" data-panel="messages">✉ <span>الرسائل</span></button>
       <button class="nav-item" data-panel="results">🏆 <span>نتائج المباريات</span></button>
       <button class="nav-item" data-panel="news">▤ <span>أخبار الملعب</span></button>
       <button class="nav-item" data-panel="users">♙ <span>حسابات الفرق</span></button>
@@ -66,6 +67,10 @@
           <div class="page-heading"><div><h1>التحديات</h1><p>متابعة التحديات المنشورة بين الفرق.</p></div></div>
           <div id="challengesAdminList" class="records-list"><div class="empty-state">جارٍ تحميل التحديات...</div></div>
         </section>
+        <section class="panel" id="panel-messages">
+          <div class="page-heading"><div><h1>رسائل الفرق</h1><p>افتح محادثة خاصة مع أي فريق للرد على رسائله.</p></div></div>
+          <div id="adminDirectMessagesList" class="records-list"><div class="empty-state">جارٍ تحميل حسابات الفرق...</div></div>
+        </section>
         <section class="panel" id="panel-results">
           <div class="page-heading"><div><h1>نتائج المباريات</h1><p>أضف نتيجة المباراة وأسماء مسجلي الأهداف لكل فريق.</p></div></div>
           <form id="resultForm" class="form-card">
@@ -103,6 +108,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="admin.js?v=admin-notification-center-20261129"></script>
+  <script type="module" src="admin.js?v=direct-messages-20261129"></script>
 </body>
 </html>
