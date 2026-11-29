@@ -448,6 +448,22 @@ function openAdminGroupCreator(){
  teams.forEach(x=>{const label=document.createElement("label");label.style.cssText="display:flex;gap:10px;padding:9px;border:1px solid #e0e9e3;border-radius:10px";const cb=document.createElement("input");cb.type="checkbox";cb.checked=chosen.has(x.uid);cb.onchange=()=>{if(cb.checked&&chosen.size>=3){cb.checked=false;status.textContent="الحد الأقصى 3 فرق.";return;}cb.checked?chosen.add(x.uid):chosen.delete(x.uid);status.textContent="المختار: "+chosen.size+"/3";};const name=document.createElement("span");name.textContent=x.name;label.append(cb,name);list.append(label);});});
  create.onclick=async()=>{if(!chosen.size){status.textContent="اختر فريقاً واحداً على الأقل.";return;}create.disabled=true;try{const people=teams.filter(x=>chosen.has(x.uid));const ref=await addDoc(collection(db,"adminGroupConversations"),{participantUids:people.map(x=>x.uid),participantNames:people.map(x=>x.name),createdByUid:OWNER_UID,createdAt:serverTimestamp()});close();openAdminGroupChat(ref.id,people);}catch(e){status.textContent=e.message;create.disabled=false;}};
 }
+
+function watchAdminGroups(){
+ const host=$("adminGroupMessagesList");if(!host)return;
+ onSnapshot(collection(db,"adminGroupConversations"),snap=>{
+  host.innerHTML="";
+  if(!snap.docs.length){host.innerHTML='<div class="empty-state">لا توجد مجموعات منشأة بعد.</div>';return;}
+  snap.docs.sort((x,y)=>(y.data().createdAt?.seconds||0)-(x.data().createdAt?.seconds||0)).forEach(item=>{
+   const d=item.data(),card=document.createElement("article");card.className="record";
+   const content=document.createElement("div"),title=document.createElement("h3"),detail=document.createElement("p");
+   title.textContent="مجموعة: "+(d.participantNames||[]).join("، ");detail.textContent="عدد الفرق: "+(d.participantUids||[]).length;
+   content.append(title,detail);const actions=document.createElement("div");actions.className="record-actions";
+   const open=document.createElement("button");open.type="button";open.className="btn btn-primary";open.textContent="فتح المجموعة";open.onclick=()=>openAdminGroupChat(item.id,(d.participantUids||[]).map((uid,i)=>({uid,name:(d.participantNames||[])[i]||"فريق"})));
+   actions.append(open);card.append(content,actions);host.append(card);
+  });
+ },err=>{host.textContent="تعذر تحميل المجموعات: "+err.message;});
+}
 function openAdminGroupChat(id,people){
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10003;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
  const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(620px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;font-family:Cairo,sans-serif;color:#18352b";
@@ -867,6 +883,7 @@ onAuthStateChanged(auth,async user=>{
   watchAdminNotifications();
   watchAdminDirectMessages();
   $("createAdminGroupBtn")?.addEventListener("click",openAdminGroupCreator);
+  watchAdminGroups();
   setupAdminPushNotifications();
   await loadAll();
   const params=new URLSearchParams(location.search);
