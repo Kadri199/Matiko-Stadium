@@ -239,14 +239,47 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "team"
             && request.resource.data.type in ["booking_request","challenge_new","challenge_accepted"]
           )
+          || (
+            signedIn()
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "team"
+            && request.resource.data.type == "chat_first_message"
+            && request.resource.data.senderUid == request.auth.uid
+            && (
+              (
+                request.resource.data.chatType == "adminDirect"
+                && request.resource.data.chatId == request.auth.uid
+                && request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+              )
+              ||
+              (
+                request.resource.data.chatType == "adminGroup"
+                && exists(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId))
+                && request.auth.uid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
+                && request.resource.data.userUid != request.auth.uid
+                && (
+                  request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+                  || request.resource.data.userUid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
+                )
+              )
+            )
+          )
         )
-        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt"])
+        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt","chatType","chatId","senderUid"])
         && request.resource.data.userUid is string
         && request.resource.data.title is string
         && request.resource.data.body is string
+        && request.resource.data.type is string
         && request.resource.data.bookingId is string
         && request.resource.data.read == false
-        && request.resource.data.createdAt is timestamp;
+        && request.resource.data.createdAt is timestamp
+        && (
+          request.resource.data.type != "chat_first_message"
+          || (
+            request.resource.data.chatType in ["adminDirect","adminGroup"]
+            && request.resource.data.chatId is string
+            && request.resource.data.senderUid is string
+          )
+        );
       allow read: if isOwner() || (signedIn() && resource.data.userUid == request.auth.uid);
       allow update: if signedIn()
         && resource.data.userUid == request.auth.uid
