@@ -163,7 +163,12 @@ service cloud.firestore {
     // are implemented deliberately.
     // Private in-profile notifications: owner creates them; each team reads and marks only its own.
     match /notifications/{notificationId} {
-      allow create, delete: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt"])
+        && request.resource.data.userUid is string
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.read == false;
       allow read: if isOwner() || (signedIn() && resource.data.userUid == request.auth.uid);
       allow update: if signedIn()
         && resource.data.userUid == request.auth.uid
