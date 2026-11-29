@@ -70,6 +70,20 @@ jobs:
           (values / "ic_launcher_background.xml").write_text(
               '<resources><color name="ic_launcher_background">#041426</color></resources>')
           PY
+      - name: Configure Firebase Android app
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          value = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+          if not value:
+              raise SystemExit("Missing GitHub Actions secret: GOOGLE_SERVICES_JSON")
+          target = Path("android/app/google-services.json")
+          target.write_text(value, encoding="utf-8")
+          print("Firebase Android configuration file created for this build.")
+          PY
       - name: Prepare permanent Android signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
