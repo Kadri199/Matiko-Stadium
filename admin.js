@@ -14,6 +14,52 @@ const normalizeBookingValue = value => String(value || "").trim().replace(/[–�
 function message(id, text, error=false) {
   const el=$(id); el.textContent=text; el.style.color=error?"#a34d43":"#16704d";
 }
+
+let adminNotificationsUnsubscribe=null;
+function watchAdminNotifications(){
+  if(adminNotificationsUnsubscribe)return;
+  adminNotificationsUnsubscribe=onSnapshot(collection(db,"notifications"),snapshot=>{
+    const host=$("adminNotificationsList");
+    if(!host)return;
+    const items=snapshot.docs
+      .filter(item=>item.data().userUid===OWNER_UID)
+      .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+    const unread=items.filter(item=>item.data().read!==true).length;
+    const count=$("adminNotificationCount");
+    if(count)count.textContent=unread+" غير مقروء";
+    host.innerHTML="";
+    if(!items.length){host.innerHTML='<div class="empty-state">لا توجد إشعارات جديدة حالياً.</div>';return;}
+    items.slice(0,40).forEach(item=>{
+      const d=item.data(),card=document.createElement("article");
+      card.className="admin-notification"+(d.read===true?" is-read":"");
+      const content=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("p"),date=document.createElement("small");
+      title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"";
+      date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
+      content.append(title,body,date);card.append(content);
+      if(d.read!==true){
+        const mark=document.createElement("button");mark.type="button";mark.className="btn btn-ghost";mark.textContent="تمت القراءة";
+        mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true});}catch(error){mark.disabled=false;console.error("Mark admin notification read failed:",error);}});
+        card.append(mark);
+      }
+      host.append(card);
+    });
+  },error=>console.error("Admin notifications listener failed:",error));
+}
+async function setupAdminPushNotifications(){
+  try{
+    const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+    if(!PushNotifications)return;
+    await PushNotifications.addListener("registration",async token=>{
+      await setDoc(doc(db,"users",OWNER_UID,"deviceTokens",token.value),{
+        token:token.value,platform:"android",userUid:OWNER_UID,updatedAt:serverTimestamp()
+      },{merge:true});
+    });
+    await PushNotifications.addListener("registrationError",error=>console.error("Admin push registration failed:",error));
+    let permission=await PushNotifications.checkPermissions();
+    if(permission.receive!=="granted")permission=await PushNotifications.requestPermissions();
+    if(permission.receive==="granted")await PushNotifications.register();
+  }catch(error){console.warn("Admin push setup unavailable:",error);}
+}
 function parseScorers(value) {
   return value.split("\n").map(line=>line.trim()).filter(Boolean).map(line=>{
     // Accept either "Player - 2" or just "Player"; never discard a name
@@ -750,6 +796,8 @@ onAuthStateChanged(auth,async user=>{
   }
   ownerReady=true;$("ownerEmail").textContent=user.email;
   $("accessMessage").classList.add("hidden");$("dashboard").classList.remove("hidden");
+  watchAdminNotifications();
+  setupAdminPushNotifications();
   await loadAll();
   const params=new URLSearchParams(location.search);
   if(params.get("bookingResult")==="1"){
