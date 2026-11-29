@@ -100,8 +100,8 @@ jobs:
           gradle = path.read_text()
           version_code = os.environ["APP_VERSION_CODE"]
           version_name = os.environ["APP_VERSION_NAME"]
-          gradle, n_code = re.subn(r'versionCode\\s+\\d+', f'versionCode {version_code}', gradle, count=1)
-          gradle, n_name = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{version_name}"', gradle, count=1)
+          gradle, n_code = re.subn(r'versionCode\s+\d+', f'versionCode {version_code}', gradle, count=1)
+          gradle, n_name = re.subn(r'versionName\s+"[^"]+"', f'versionName "{version_name}"', gradle, count=1)
           if not n_code or not n_name:
               raise SystemExit("Could not safely set Android versionCode/versionName.")
           signing = """
@@ -115,8 +115,8 @@ jobs:
               }
           """
           if "signingConfigs {" not in gradle:
-              gradle = gradle.replace("    buildTypes {", signing + "\\n    buildTypes {", 1)
-          gradle, n_release = re.subn(r'(release\\s*\\{)', r'\\1\\n            signingConfig signingConfigs.release', gradle, count=1)
+              gradle = gradle.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+          gradle, n_release = re.subn(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', gradle, count=1)
           if not n_release:
               raise SystemExit("Could not attach the release signing configuration.")
           path.write_text(gradle)
