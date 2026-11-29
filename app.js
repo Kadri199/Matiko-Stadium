@@ -31,7 +31,7 @@ let approvedMatches = new Map();
 const bookingSyncStatus = $("bookingSyncStatus");
 let registeredTeamProfiles=[];
 function sortTeamNames(values){return [...new Set(values.map(x=>String(x||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));}
-function populateOpponentOptions(){const select=$("teamTwo");if(!select)return;select.innerHTML="";const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="اختر الفريق المنافس";placeholder.disabled=true;placeholder.selected=true;select.appendChild(placeholder);const other=document.createElement("option");other.value="__other__";other.textContent="فريق آخر";select.appendChild(other);sortTeamNames(registeredTeamProfiles.map(x=>x.fullName)).forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);});select.value="";toggleOtherTeamInput();}
+function populateOpponentOptions(){const select=$("teamTwo");if(!select)return;select.innerHTML="";const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="اختر الفريق المنافس";placeholder.disabled=true;placeholder.selected=true;select.appendChild(placeholder);const other=document.createElement("option");other.value="__other__";other.textContent="فريق آخر";select.appendChild(other);registeredTeamProfiles.filter(x=>x.uid!==currentUser?.uid).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName),"ar")).forEach(team=>{const option=document.createElement("option");option.value=team.uid;option.textContent=team.fullName;select.appendChild(option);});select.value="";toggleOtherTeamInput();}
 function fillAdminMatchTeamSelect(id,placeholder){const select=$(id);if(!select)return;const previous=select.value;select.innerHTML="";const first=document.createElement("option");first.value="";first.textContent=placeholder;select.appendChild(first);const other=document.createElement("option");other.value="__other__";other.textContent="فريق آخر";select.appendChild(other);sortTeamNames(registeredTeamProfiles.map(x=>x.fullName)).forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);});if([...select.options].some(x=>x.value===previous))select.value=previous;}
 function toggleAdminOtherTeamInput(selectId,inputId){const select=$(selectId),input=$(inputId);if(!select||!input)return;const custom=select.value==="__other__";input.classList.toggle("hidden",!custom);input.disabled=!custom;input.required=custom;if(!custom)input.value="";}
 function populateAdminMatchTeamOptions(){fillAdminMatchTeamSelect("adminMatchTeam1","اختر الفريق الأول");fillAdminMatchTeamSelect("adminMatchTeam2","اختر الفريق الثاني");toggleAdminOtherTeamInput("adminMatchTeam1","adminMatchTeam1Other");toggleAdminOtherTeamInput("adminMatchTeam2","adminMatchTeam2Other");}
@@ -41,7 +41,7 @@ function getAdminSelectedTeam(selectId,inputId){const value=$(selectId).value;re
 function configureBookingModalForCurrentUser(){const owner=isOwnerAccount(currentUser);const teamFields=["teamOneTeamWrap","teamTwoTeamWrap","teamTwoOtherWrap"];const adminFields=["teamOneAdminWrap","teamTwoAdminWrap"];teamFields.forEach(id=>{const el=$(id);el.hidden=owner;el.classList.toggle("hidden",owner);});adminFields.forEach(id=>{const el=$(id);el.hidden=!owner;el.classList.toggle("hidden",!owner);});$("teamOne").required=!owner;$("teamTwo").required=!owner;$("teamTwoOther").required=false;$("teamTwoOther").disabled=owner;$("adminMatchTeam1").required=owner;$("adminMatchTeam2").required=owner;$("requestSubmit").textContent=owner?"تأكيد الحجز مباشرة":"إرسال الطلب";if(owner)populateAdminMatchTeamOptions();else{populateOpponentOptions();toggleOtherTeamInput();}}
 function toggleOtherTeamInput(){const select=$("teamTwo"),input=$("teamTwoOther"),wrap=$("teamTwoOtherWrap");if(!select||!input||!wrap)return;const custom=select.value==="__other__";wrap.classList.toggle("hidden",!custom);wrap.hidden=!custom;wrap.style.display=custom?"":"none";input.required=custom;input.disabled=!custom;if(!custom)input.value="";}
 $("teamTwo").addEventListener("change",toggleOtherTeamInput);
-onSnapshot(collection(db,"teamDirectory"),snapshot=>{registeredTeamProfiles=snapshot.docs.map(d=>d.data()).filter(d=>d.fullName);populateOpponentOptions();},error=>console.error("Could not load team directory:",error));
+onSnapshot(collection(db,"teamDirectory"),snapshot=>{registeredTeamProfiles=snapshot.docs.map(d=>({uid:d.id,...d.data()})).filter(d=>d.fullName);populateOpponentOptions();},error=>console.error("Could not load team directory:",error));
 
 function setBookingSyncStatus(message, isError=false){ if(bookingSyncStatus){ bookingSyncStatus.textContent=message; bookingSyncStatus.classList.toggle("sync-error",isError); } }
 function normalizeMatchKey(day, time){
@@ -719,11 +719,14 @@ $("requestForm").addEventListener("submit", async e => {
     if(!profileSnap.exists() || profileSnap.data().role!=="team") throw new Error("يجب تسجيل الدخول بحساب فريق صالح.");
     const teamName=profileSnap.data().fullName || $("teamOne").value.trim();
     $("teamOne").value=teamName;
-    const opponent=$("teamTwo").value==="__other__"?$("teamTwoOther").value.trim():$("teamTwo").value.trim();
-    if(!opponent) throw new Error("يرجى إدخال اسم الفريق المنافس.");
+    const selectedOpponentUid=$("teamTwo").value==="__other__"?"":$("teamTwo").value;
+    const opponentProfile=registeredTeamProfiles.find(x=>x.uid===selectedOpponentUid);
+    const opponent=$("teamTwo").value==="__other__"?$("teamTwoOther").value.trim():String(opponentProfile?.fullName||"").trim();
+    if(!opponent) throw new Error("يرجى اختيار فريق منافس صالح أو إدخال اسم الفريق الآخر.");
+    if(selectedOpponentUid && selectedOpponentUid===currentUser.uid) throw new Error("لا يمكنك اختيار فريقك لمواجهته.");
     await addDoc(collection(db,"bookings"),{
       teamUid:currentUser.uid,teamEmail:currentUser.email||"",teamName,
-      opponentName:opponent,day:selectedDay,time:selectedSlot,
+      opponentUid:selectedOpponentUid,opponentName:opponent,day:selectedDay,time:selectedSlot,
       note:$("requestNote").value.trim(),status:"pending",createdAt:serverTimestamp()
     });
     e.target.reset();populateOpponentOptions();
@@ -743,6 +746,7 @@ $("teamLogout").addEventListener("click", async () => {
 onAuthStateChanged(auth, async user => {
   currentUser = user;
   configureBookingModalForCurrentUser();
+  populateOpponentOptions();
   $("teamOne").value = "";
   document.body.classList.toggle("owner-signed-in", isOwnerAccount(user));
   if (latestResultsSnapshot) renderHomepageResults(latestResultsSnapshot);
