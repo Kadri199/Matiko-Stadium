@@ -377,6 +377,28 @@ function watchAdminChallenges(){
     if(host)host.innerHTML='<div class="empty-state">تعذر تحميل التحديات. تحقق من صلاحيات Firestore.</div>';
   });
 }
+async function getBookingNotificationRecipients(booking){
+  const directorySnap=await getDocs(collection(db,"teamDirectory"));
+  const directory=directorySnap.docs.map(team=>({uid:team.id,...team.data()}));
+  const recipients=[
+    booking.teamUid&&booking.teamUid!=="admin"?booking.teamUid:null,
+    booking.opponentUid&&booking.opponentUid!=="admin"?booking.opponentUid:null,
+    ...directory
+      .filter(team=>[booking.teamName,booking.opponentName].some(name=>
+        String(name||"").trim()&&String(team.fullName||"").trim()===String(name||"").trim()
+      ))
+      .map(team=>team.uid)
+  ];
+  return [...new Set(recipients.filter(uid=>uid&&uid!=="admin"))];
+}
+function addBookingNotifications(batch,recipients,booking,title,body,type){
+  recipients.forEach(uid=>{
+    batch.set(doc(collection(db,"notifications")),{
+      userUid:uid,title,body,type,bookingId:booking.id||"",
+      read:false,createdAt:serverTimestamp()
+    });
+  });
+}
 async function loadBookings(){
   const host=$("bookingsAdminList");
   const snap=await getDocs(collection(db,"bookings"));
@@ -386,7 +408,23 @@ async function loadBookings(){
   docs.forEach(item=>{
     const d=item.data(),card=document.createElement("article");card.className="record booking-record";
     const bin=document.createElement("button");bin.type="button";bin.className="booking-delete-btn";bin.textContent="حذف";bin.title="حذف طلب الحجز";Object.assign(bin.style,{minWidth:"58px",padding:"6px 14px",display:"inline-grid",placeItems:"center",alignSelf:"center",border:"1px solid #b91c1c",borderRadius:"14px",backgroundColor:"#dc2626",color:"#ffeb3b",fontSize:"13px",fontWeight:"900",lineHeight:"1.5",cursor:"pointer",flex:"0 0 auto",boxShadow:"0 2px 5px #991b1b55"});bin.setAttribute("aria-label","حذف طلب الحجز");
-    bin.addEventListener("click",async()=>{if(!confirm("هل تريد حذف طلب الحجز نهائياً؟ لا يمكن التراجع عن هذا الإجراء."))return;bin.disabled=true;try{await deleteDoc(doc(db,"bookings",item.id));await loadBookings();}catch(error){alert("تعذر حذف طلب الحجز: "+error.message);bin.disabled=false;}});
+    bin.addEventListener("click",async()=>{
+      if(!confirm("هل تريد حذف طلب الحجز نهائياً؟ سيتم إشعار الفريقين قبل الحذف."))return;
+      bin.disabled=true;
+      try{
+        const recipients=await getBookingNotificationRecipients(d);
+        const batch=writeBatch(db);
+        batch.delete(doc(db,"bookings",item.id));
+        addBookingNotifications(
+          batch,recipients,{...d,id:item.id},
+          "تم إلغاء حجز المباراة",
+          "تم إلغاء حجز مباراة "+(d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+" يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".",
+          "booking_cancelled"
+        );
+        await batch.commit();
+        await loadBookings();
+      }catch(error){alert("تعذر حذف طلب الحجز أو إرسال الإشعار: "+error.message);bin.disabled=false;}
+    });
     const content=document.createElement("div"),title=document.createElement("h3"),detail=document.createElement("p");
     title.textContent=(d.teamName||"فريق")+" × "+(d.opponentName||"فريق منافس");
     const statusText=d.status==="approved"?"تمت الموافقة":d.status==="rejected"?"مرفوض":"قيد الانتظار";
@@ -430,7 +468,19 @@ async function loadBookings(){
             });
             await batch.commit();
           }else{
-            await updateDoc(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
+            const recipients=await getBookingNotificationRecipients(d);
+            const batch=writeBatch(db);
+            batch.update(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
+            const wasApproved=d.status==="approved";
+            addBookingNotifications(
+              batch,recipients,{...d,id:item.id},
+              wasApproved?"تم إلغاء حجز المباراة":"تم رفض طلب الحجز",
+              (wasApproved?"تم إلغاء الموافقة على حجز مباراة ":"لم تتم الموافقة على طلب حجز مباراة ")+
+                (d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+
+                " يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".",
+              "booking_cancelled"
+            );
+            await batch.commit();
           }
           await loadBookings();
         }catch(e){alert("تعذر تحديث الطلب: "+e.message);btn.disabled=false;}
