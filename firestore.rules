@@ -261,6 +261,22 @@ service cloud.firestore {
                   || request.resource.data.userUid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
                 )
               )
+              ||
+              (
+                request.resource.data.chatType == "challenge"
+                && exists(/databases/$(database)/documents/challenges/$(request.resource.data.chatId))
+                && get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.status == "accepted"
+                && (
+                  get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.teamUid == request.auth.uid
+                  || get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.acceptedByUid == request.auth.uid
+                )
+                && request.resource.data.userUid != request.auth.uid
+                && (
+                  request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+                  || request.resource.data.userUid == get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.teamUid
+                  || request.resource.data.userUid == get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.acceptedByUid
+                )
+              )
             )
           )
         )
