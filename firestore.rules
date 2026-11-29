@@ -275,7 +275,7 @@ service cloud.firestore {
         && (
           request.resource.data.type != "chat_first_message"
           || (
-            request.resource.data.chatType in ["adminDirect","adminGroup"]
+            request.resource.data.chatType in ["adminDirect","adminGroup","challenge"]
             && request.resource.data.chatId is string
             && request.resource.data.senderUid is string
           )
