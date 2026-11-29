@@ -456,16 +456,33 @@ function watchAdminDirectMessages(){
   if(adminDirectMessagesUnsubscribe)return;
   adminDirectMessagesUnsubscribe=onSnapshot(collection(db,"users"),snapshot=>{
     const host=$("adminDirectMessagesList");if(!host)return;
-    const teams=snapshot.docs.filter(item=>item.data().role==="team").sort((a,b)=>(a.data().fullName||"").localeCompare(b.data().fullName||"","ar"));
+    // Include every named team profile, even if an older account is missing
+    // the role field. This prevents a valid team conversation from disappearing
+    // from the admin inbox because of legacy profile data.
+    const teams=snapshot.docs
+      .filter(item=>item.id!==OWNER_UID && String(item.data().fullName||"").trim())
+      .sort((a,b)=>(a.data().fullName||"").localeCompare(b.data().fullName||"","ar"));
     host.innerHTML="";
-    if(!teams.length){host.innerHTML='<div class="empty-state">لا توجد حسابات فرق بعد.</div>';return;}
+    const heading=document.createElement("h2");
+    heading.textContent="المحادثات الخاصة مع الفرق";
+    heading.style.cssText="margin:0 0 12px;font-size:17px";
+    host.append(heading);
+    if(!teams.length){
+      const empty=document.createElement("div");empty.className="empty-state";
+      empty.textContent="لا توجد ملفات فرق مسجلة في قاعدة البيانات.";
+      host.append(empty);return;
+    }
     teams.forEach(item=>{
-      const d=item.data(),card=document.createElement("article");card.className="record";
+      const d=item.data(),teamName=String(d.fullName||"فريق").trim();
+      const card=document.createElement("article");card.className="record";
       const content=document.createElement("div"),title=document.createElement("h3"),detail=document.createElement("p");
-      title.textContent=d.fullName||"فريق";detail.textContent="محادثة خاصة مع إدارة الملعب";
+      title.textContent=teamName;detail.textContent="اضغط لعرض جميع الرسائل والرد على الفريق.";
       content.append(title,detail);
       const actions=document.createElement("div");actions.className="record-actions";
-      const open=document.createElement("button");open.type="button";open.className="btn btn-primary";open.textContent="فتح الرسائل";open.addEventListener("click",()=>openAdminDirectChat(item.id,d.fullName||"فريق"));
+      const open=document.createElement("button");open.type="button";open.className="btn btn-primary";
+      open.textContent="فتح المحادثة والرد";
+      open.style.cssText="min-width:170px;padding:12px 18px;font-size:14px";
+      open.addEventListener("click",()=>openAdminDirectChat(item.id,teamName));
       actions.append(open);card.append(content,actions);host.append(card);
     });
   },error=>{const host=$("adminDirectMessagesList");if(host)host.innerHTML='<div class="empty-state">تعذر تحميل الفرق: '+error.message+'</div>';});
