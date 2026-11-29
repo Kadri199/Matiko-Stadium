@@ -25,3 +25,17 @@
 .notification-read-btn{white-space:nowrap;font-size:10px;padding:7px 10px}
 .notification-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:20px;background:#d62828;color:#fff;font-size:11px;vertical-align:middle}
 @media(max-width:650px){.team-notification{align-items:flex-start;flex-direction:column}.notification-read-btn{align-self:flex-start}}
+
+
+.team-admin-chat-panel{margin-top:18px}
+.team-admin-messages{max-height:420px;min-height:130px;overflow:auto;background:#f4f8f5;border:1px solid #e0eae3;border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.team-admin-message{max-width:88%;padding:9px 12px;border:1px solid #dce8df;border-radius:12px;background:#fff}
+.team-admin-message.from-team{align-self:flex-start;background:#e2f3e9;border-color:#c9e3d1}
+.team-admin-message.from-admin{align-self:flex-end;background:#fff}
+.team-admin-message strong{display:block;font-size:11px;color:#27704f;margin-bottom:3px}
+.team-admin-message div{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.7}
+.team-admin-message small{display:block;color:#87948b;font-size:10px;margin-top:4px}
+.team-admin-message-form{display:grid;gap:9px;margin-top:12px}
+.team-admin-message-form textarea{width:100%;resize:vertical;min-height:60px;border:1px solid #d9e5dc;border-radius:10px;padding:10px 12px;font:13px/1.7 Cairo,sans-serif}
+.team-admin-message-form button{justify-self:start}
+.team-admin-message-form .form-message{margin:0}
