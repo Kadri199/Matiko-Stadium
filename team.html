@@ -8,9 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="team.css?v=notifications-bottom-delete-20261129">
+  <link rel="stylesheet" href="team.css?v=admin-reply-banner-20261129">
 </head>
 <body>
+<div id="adminReplyBanner" role="status" style="display:none;position:sticky;top:0;z-index:9999;background:#fff3c4;color:#684b00;border-bottom:2px solid #e5b94b;padding:12px 16px;text-align:center;font:800 14px/1.6 Cairo,sans-serif;cursor:pointer">ردّت إدارة الملعب على رسالتك — اضغط هنا لقراءة الرد</div>
 <header class="topbar">
   <div class="brand"><span><b>ملعب أولاد مبارك</b><small>مساحة الفريق</small></span><button class="ball home-ball" id="homeBtn" type="button">⌂ العودة للرئيسية</button></div>
   <div class="top-actions"><span id="teamEmail"></span><button id="logoutBtn" class="btn btn-light">تسجيل الخروج</button></div>
@@ -55,7 +56,7 @@
     <div class="section-title"><div><span class="eyebrow dark">نشاط فريقك</span><h2>تحدياتي وقبولاتي</h2></div></div>
     <div id="myChallenges" class="cards"><div class="empty">جارٍ التحميل...</div></div>
   </section>
-  <section class="panel team-admin-chat-panel">
+  <section class="panel team-admin-chat-panel" id="teamAdminChatPanel">
     <div class="section-title"><div><span class="eyebrow dark">تواصل مباشر</span><h2>رسائل الإدارة</h2><p>أرسل استفسارك أو رسالتك إلى إدارة الملعب، وستظهر إجابة الإدارة هنا.</p></div></div>
     <div id="teamAdminMessages" class="team-admin-messages"><div class="empty">جارٍ تحميل رسائل الإدارة...</div></div>
     <div id="teamAdminGroups" class="team-admin-messages"><div class="empty">جارٍ تحميل المجموعات...</div></div>
@@ -73,6 +74,6 @@
   <p class="footnote">بعد قبول التحدي، يمكن للفريقين التواصل في محادثة خاصة يطّلع عليها أيضاً مدير الملعب.</p>
   <button class="back home-back-btn" id="homeBtnBottom" type="button">← العودة إلى الموقع الرئيسي</button>
 </main>
-<script type="module" src="team.js?v=notifications-bottom-delete-20261129"></script>
+<script type="module" src="team.js?v=admin-reply-banner-20261129"></script>
 </body>
 </html>
