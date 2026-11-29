@@ -28,6 +28,19 @@ service cloud.firestore {
       allow update, delete: if isOwner();
     }
 
+    // A team can register and remove its own Android FCM device tokens.
+    match /users/{userId}/deviceTokens/{tokenId} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == userId);
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["token","platform","userUid","updatedAt"])
+        && request.resource.data.token == tokenId
+        && request.resource.data.platform == "android"
+        && request.resource.data.userUid == userId
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if isOwner() || (signedIn() && request.auth.uid == userId);
+    }
+
     // Public directory exposes team names only, never emails or account details.
     match /teamDirectory/{teamId} {
       allow read: if true;
