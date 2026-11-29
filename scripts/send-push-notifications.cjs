@@ -37,7 +37,7 @@ async function main() {
 
     const uid = String(notification.userUid || "");
     if (!uid) {
-      await notificationDoc.ref.update({ pushSkippedAt: admin.firestore.FieldValue.serverTimestamp() });
+      await notificationDoc.ref.update({ pushSkippedAt: FieldValue.serverTimestamp() });
       skipped++;
       continue;
     }
@@ -79,7 +79,7 @@ async function main() {
 
     if (response.successCount > 0) {
       await notificationDoc.ref.update({
-        pushSentAt: admin.firestore.FieldValue.serverTimestamp(),
+        pushSentAt: FieldValue.serverTimestamp(),
         pushSuccessCount: response.successCount
       });
     }
