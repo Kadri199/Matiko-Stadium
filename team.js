@@ -249,6 +249,7 @@ onAuthStateChanged(auth,async user=>{
     const snap=await getDoc(doc(db,"users",user.uid));
     if(!snap.exists()||snap.data().role!=="team"){await signOut(auth);location.href="index.html";return;}
     profile=snap.data();ready=true;
+    watchTeamNotifications();
     $("teamName").textContent=profile.fullName||"فريقي";
     $("teamEmail").textContent=user.email||"";
     showMessage("pageMessage","تم تسجيل الدخول بنجاح.");
