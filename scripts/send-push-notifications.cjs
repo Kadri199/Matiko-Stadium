@@ -1,13 +1,15 @@
-const admin = require("firebase-admin");
+const { initializeApp, cert } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 
 const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
 if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
   throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is missing or invalid.");
 }
 
-admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-const db = admin.firestore();
-const messaging = admin.messaging();
+initializeApp({ credential: cert(serviceAccount) });
+const db = getFirestore();
+const messaging = getMessaging();
 
 async function main() {
   const cutoff = Date.now() - 48 * 60 * 60 * 1000;
@@ -28,7 +30,7 @@ async function main() {
       : Date.now();
 
     if (createdAt < cutoff) {
-      await notificationDoc.ref.update({ pushSkippedAt: admin.firestore.FieldValue.serverTimestamp() });
+      await notificationDoc.ref.update({ pushSkippedAt: FieldValue.serverTimestamp() });
       skipped++;
       continue;
     }
