@@ -71,7 +71,7 @@ function watchTeamNotifications(){
       title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"لديك تحديث جديد.";
       date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
       content.append(title,body,date);card.append(content);
-      if(d.read!==true){const mark=document.createElement("button");mark.type="button";mark.className="btn btn-outline notification-read-btn";mark.textContent="تمت القراءة";mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true});}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});card.append(mark);}
+      if(d.read!==true){const mark=document.createElement("button");mark.type="button";mark.className="btn btn-outline notification-read-btn";mark.textContent="تمت القراءة";mark.addEventListener("click",async()=>{mark.disabled=true;try{await deleteDoc(doc(db,"notifications",item.id));}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});card.append(mark);}
       host.append(card);
     });
   },error=>showMessage("pageMessage","تعذر تحميل الإشعارات: "+error.message,true));
