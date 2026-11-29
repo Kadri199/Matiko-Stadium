@@ -635,12 +635,9 @@ async function loadBookings(){
             if(conflict) throw new Error("هذا الموعد محجوز بالفعل. اختر طلباً آخر.");
           }
           if(status==="approved"){
-            const directorySnap=await getDocs(collection(db,"teamDirectory"));
-            const directory=directorySnap.docs.map(team=>({uid:team.id,...team.data()}));
-            const opponentProfile=d.opponentUid
-              ? directory.find(team=>team.uid===d.opponentUid)
-              : directory.find(team=>team.uid!==d.teamUid&&String(team.fullName||"").trim()===String(d.opponentName||"").trim());
-            const recipients=[d.teamUid,opponentProfile?.uid].filter((uid,index,array)=>uid&&uid!=="admin"&&array.indexOf(uid)===index);
+            // Resolve both teams from their authoritative user profiles.
+            // teamDirectory is only a public mirror and may be missing/stale.
+            const recipients=await getBookingNotificationRecipients({...d,id:item.id});
             const batch=writeBatch(db);
             batch.update(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
             const notificationBody="تمت الموافقة على حجز مباراة "+(d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+" يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".";
