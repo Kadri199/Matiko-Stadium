@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
-  collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, setDoc,
   query, where, serverTimestamp, onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
@@ -19,6 +19,39 @@ const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;"
 
 function showMessage(id, value, error=false) {
   const el=$(id); el.textContent=value; el.style.color=error?"#a34d43":"#16704d";
+}
+
+async function setupTeamPushNotifications(){
+  // Push notifications are available only inside the installed Android app.
+  if(!window.Capacitor?.isNativePlatform?.())return;
+  try{
+    const { PushNotifications } = await import("https://cdn.jsdelivr.net/npm/@capacitor/push-notifications@7.0.0/+esm");
+    await PushNotifications.addListener("registration",async token=>{
+      try{
+        await setDoc(doc(db,"users",currentUser.uid,"deviceTokens",token.value),{
+          token:token.value,
+          platform:"android",
+          userUid:currentUser.uid,
+          updatedAt:serverTimestamp()
+        });
+        console.info("Matiko Stadium push token registered.");
+      }catch(error){console.error("Could not save push token:",error);}
+    });
+    await PushNotifications.addListener("registrationError",error=>{
+      console.error("Matiko Stadium push registration failed:",error);
+    });
+    await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
+      const target=action.notification?.data?.url;
+      if(typeof target==="string"&&target.startsWith("/"))location.href=target;
+    });
+    let permission=await PushNotifications.checkPermissions();
+    if(permission.receive==="prompt"||permission.receive==="prompt-with-rationale"){
+      permission=await PushNotifications.requestPermissions();
+    }
+    if(permission.receive==="granted")await PushNotifications.register();
+  }catch(error){
+    console.error("Matiko Stadium push setup failed:",error);
+  }
 }
 
 function watchTeamNotifications(){
@@ -250,6 +283,7 @@ onAuthStateChanged(auth,async user=>{
     if(!snap.exists()||snap.data().role!=="team"){await signOut(auth);location.href="index.html";return;}
     profile=snap.data();ready=true;
     watchTeamNotifications();
+    setupTeamPushNotifications();
     $("teamName").textContent=profile.fullName||"فريقي";
     $("teamEmail").textContent=user.email||"";
     showMessage("pageMessage","تم تسجيل الدخول بنجاح.");
