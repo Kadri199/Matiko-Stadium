@@ -76,6 +76,39 @@ function watchTeamNotifications(){
     });
   },error=>showMessage("pageMessage","تعذر تحميل الإشعارات: "+error.message,true));
 }
+let teamAdminMessagesUnsubscribe=null;
+function watchTeamAdminMessages(){
+  if(teamAdminMessagesUnsubscribe||!currentUser)return;
+  const host=$("teamAdminMessages");if(!host)return;
+  teamAdminMessagesUnsubscribe=onSnapshot(collection(db,"adminConversations",currentUser.uid,"messages"),snapshot=>{
+    const docs=snapshot.docs.sort((a,b)=>(a.data().createdAt?.seconds||0)-(b.data().createdAt?.seconds||0));
+    host.innerHTML="";
+    if(!docs.length){host.innerHTML='<div class="empty">لا توجد رسائل بعد. يمكنك إرسال أول رسالة إلى إدارة الملعب.</div>';return;}
+    docs.forEach(item=>{
+      const d=item.data(),bubble=document.createElement("article");
+      bubble.className="team-admin-message"+(d.senderUid===currentUser.uid?" from-team":" from-admin");
+      const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");
+      who.textContent=d.senderName||"إدارة الملعب";body.textContent=d.text||"";
+      time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
+      bubble.append(who,body,time);host.append(bubble);
+    });
+    host.scrollTop=host.scrollHeight;
+  },error=>showMessage("teamAdminMessageStatus","تعذر تحميل رسائل الإدارة: "+error.message,true));
+}
+$("teamAdminMessageForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!currentUser||!profile){showMessage("teamAdminMessageStatus","يرجى الانتظار حتى يكتمل تحميل حساب الفريق.",true);return;}
+  const input=$("teamAdminMessageInput"),send=$("teamAdminMessageSend"),value=input.value.trim();
+  if(!value)return;
+  send.disabled=true;
+  try{
+    await addDoc(collection(db,"adminConversations",currentUser.uid,"messages"),{
+      senderUid:currentUser.uid,senderName:profile.fullName||"فريق",text:value,createdAt:serverTimestamp()
+    });
+    input.value="";showMessage("teamAdminMessageStatus","تم إرسال رسالتك إلى إدارة الملعب.");
+  }catch(error){showMessage("teamAdminMessageStatus","تعذر إرسال الرسالة: "+error.message,true);}
+  finally{send.disabled=false;input.focus();}
+});
 function openChallengeChat(challengeId, challengeTitle, senderName){
   const overlay=document.createElement("div");
   overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
@@ -286,6 +319,7 @@ onAuthStateChanged(auth,async user=>{
     if(!snap.exists()||snap.data().role!=="team"){await signOut(auth);location.href="index.html";return;}
     profile=snap.data();ready=true;
     watchTeamNotifications();
+    watchTeamAdminMessages();
     setupTeamPushNotifications();
     $("teamName").textContent=profile.fullName||"فريقي";
     $("teamEmail").textContent=user.email||"";
