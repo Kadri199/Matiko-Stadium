@@ -391,6 +391,51 @@ function openAdminChallengeChat(challengeId, challengeTitle){
   },error=>{messages.innerHTML="";const msg=document.createElement("p");msg.textContent="تعذر تحميل المحادثة: "+error.message;messages.append(msg);});
   form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await addDoc(collection(db,"challenges",challengeId,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
 }
+function openAdminDirectChat(teamUid,teamName){
+  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10001;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
+  const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(620px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;box-shadow:0 20px 60px #0005;font-family:Cairo,sans-serif;color:#18352b";
+  const head=document.createElement("div");head.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #e3ece6;padding-bottom:10px";
+  const heading=document.createElement("h2");heading.textContent="رسائل الإدارة — "+teamName;heading.style.cssText="font-size:17px;margin:0";
+  const close=document.createElement("button");close.type="button";close.textContent="إغلاق";close.style.cssText="border:0;border-radius:9px;padding:8px 12px;background:#edf3ef;color:#18352b;font:700 12px Cairo,sans-serif";head.append(heading,close);
+  const subtitle=document.createElement("p");subtitle.textContent="محادثة خاصة بين إدارة الملعب وهذا الفريق.";subtitle.style.cssText="font-size:12px;color:#64756b;margin:8px 0";
+  const messages=document.createElement("div");messages.style.cssText="flex:1;min-height:0;overflow:auto;background:#f4f8f5;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
+  const form=document.createElement("form");form.style.cssText="display:flex;gap:8px;margin-top:10px;align-items:stretch";
+  const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.placeholder="اكتب رد الإدارة...";input.required=true;input.style.cssText="flex:1;min-width:0;resize:vertical;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px/1.7 Cairo,sans-serif";
+  const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.style.cssText="border:0;border-radius:10px;padding:10px 16px;background:#116149;color:#fff;font:800 13px Cairo,sans-serif";form.append(input,send);
+  panel.append(head,subtitle,messages,form);overlay.append(panel);document.body.append(overlay);
+  let unsubscribe=null,closed=false;
+  const finish=()=>{if(closed)return;closed=true;unsubscribe?.();document.removeEventListener("keydown",onKey);overlay.remove();};
+  const onKey=e=>{if(e.key==="Escape")finish();};close.addEventListener("click",finish);overlay.addEventListener("click",e=>{if(e.target===overlay)finish();});document.addEventListener("keydown",onKey);
+  unsubscribe=onSnapshot(collection(db,"adminConversations",teamUid,"messages"),snap=>{
+    const docs=snap.docs.sort((a,b)=>(a.data().createdAt?.seconds||0)-(b.data().createdAt?.seconds||0));messages.innerHTML="";
+    if(!docs.length){const empty=document.createElement("p");empty.textContent="لا توجد رسائل بعد. يمكنك بدء المحادثة.";empty.style.cssText="text-align:center;color:#718078;font-size:13px;margin:auto";messages.append(empty);}
+    docs.forEach(item=>{const d=item.data(),bubble=document.createElement("article");bubble.style.cssText="max-width:88%;align-self:"+(d.senderUid===OWNER_UID?"flex-start":"flex-end")+";background:"+(d.senderUid===OWNER_UID?"#e2f3e9":"#fff")+";border:1px solid #dce8df;border-radius:12px;padding:8px 11px";
+      const who=document.createElement("strong");who.textContent=d.senderName||"مشارك";who.style.cssText="display:block;font-size:11px;color:#27704f;margin-bottom:3px";
+      const body=document.createElement("div");body.textContent=d.text||"";body.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.7";
+      const time=document.createElement("small");time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";time.style.cssText="display:block;color:#87948b;font-size:10px;margin-top:4px";bubble.append(who,body,time);messages.append(bubble);
+    });messages.scrollTop=messages.scrollHeight;
+  },error=>{messages.innerHTML="";const msg=document.createElement("p");msg.textContent="تعذر تحميل المحادثة: "+error.message;messages.append(msg);});
+  form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await addDoc(collection(db,"adminConversations",teamUid,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
+}
+let adminDirectMessagesUnsubscribe=null;
+function watchAdminDirectMessages(){
+  if(adminDirectMessagesUnsubscribe)return;
+  adminDirectMessagesUnsubscribe=onSnapshot(collection(db,"users"),snapshot=>{
+    const host=$("adminDirectMessagesList");if(!host)return;
+    const teams=snapshot.docs.filter(item=>item.data().role==="team").sort((a,b)=>(a.data().fullName||"").localeCompare(b.data().fullName||"","ar"));
+    host.innerHTML="";
+    if(!teams.length){host.innerHTML='<div class="empty-state">لا توجد حسابات فرق بعد.</div>';return;}
+    teams.forEach(item=>{
+      const d=item.data(),card=document.createElement("article");card.className="record";
+      const content=document.createElement("div"),title=document.createElement("h3"),detail=document.createElement("p");
+      title.textContent=d.fullName||"فريق";detail.textContent="محادثة خاصة مع إدارة الملعب";
+      content.append(title,detail);
+      const actions=document.createElement("div");actions.className="record-actions";
+      const open=document.createElement("button");open.type="button";open.className="btn btn-primary";open.textContent="فتح الرسائل";open.addEventListener("click",()=>openAdminDirectChat(item.id,d.fullName||"فريق"));
+      actions.append(open);card.append(content,actions);host.append(card);
+    });
+  },error=>{const host=$("adminDirectMessagesList");if(host)host.innerHTML='<div class="empty-state">تعذر تحميل الفرق: '+error.message+'</div>';});
+}
 let adminChallengesUnsubscribe=null;
 function renderAdminChallenges(snapshot){
   const host=$("challengesAdminList");
@@ -797,6 +842,7 @@ onAuthStateChanged(auth,async user=>{
   ownerReady=true;$("ownerEmail").textContent=user.email;
   $("accessMessage").classList.add("hidden");$("dashboard").classList.remove("hidden");
   watchAdminNotifications();
+  watchAdminDirectMessages();
   setupAdminPushNotifications();
   await loadAll();
   const params=new URLSearchParams(location.search);
