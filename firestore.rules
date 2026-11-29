@@ -173,6 +173,42 @@ service cloud.firestore {
     }
 
     // Private direct messages between each team and the stadium owner.
+
+    match /adminGroupConversations/{groupId} {
+      function isGroupParticipant() {
+        return signedIn() && request.auth.uid in resource.data.participantUids;
+      }
+      allow create: if isOwner()
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.participantUids is list
+        && request.resource.data.participantUids.size() >= 1
+        && request.resource.data.participantUids.size() <= 3
+        && request.resource.data.participantNames is list
+        && request.resource.data.participantNames.size() == request.resource.data.participantUids.size()
+        && request.resource.data.keys().hasOnly(["participantUids","participantNames","createdByUid","createdAt"])
+        && request.resource.data.createdAt is timestamp;
+      allow read: if isOwner() || isGroupParticipant();
+      allow update, delete: if isOwner();
+    }
+    match /adminGroupConversations/{groupId}/messages/{messageId} {
+      function canAccessGroup() {
+        return isOwner() || (signedIn()
+          && exists(/databases/$(database)/documents/adminGroupConversations/$(groupId))
+          && request.auth.uid in get(/databases/$(database)/documents/adminGroupConversations/$(groupId)).data.participantUids);
+      }
+      allow read: if canAccessGroup();
+      allow create: if canAccessGroup()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly(["senderUid","senderName","text","createdAt"]);
+      allow update, delete: if false;
+    }
+
     match /adminConversations/{teamUid}/messages/{messageId} {
       function canAccessAdminConversation() {
         return isOwner() || (signedIn() && request.auth.uid == teamUid
