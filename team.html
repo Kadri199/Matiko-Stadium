@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="team.css?v=team-admin-messages-20261129">
+  <link rel="stylesheet" href="team.css?v=notifications-bottom-delete-20261129">
 </head>
 <body>
 <header class="topbar">
@@ -22,10 +22,6 @@
   </section>
   <div id="pageMessage" class="message" role="status">جارٍ تحميل بيانات الفريق...</div>
 
-  <section class="panel notifications-panel">
-    <div class="section-title"><div><span class="eyebrow dark">تنبيهات حسابك</span><h2>الإشعارات <span id="notificationCount" class="notification-count hidden">0</span></h2><p>ستصلك هنا موافقات الحجوزات والتحديثات الخاصة بفريقك.</p></div></div>
-    <div id="teamNotifications" class="team-notifications"><div class="empty">جارٍ تحميل الإشعارات...</div></div>
-  </section>
 
   <section class="panel matches-panel">
     <div class="section-title"><div><span class="eyebrow dark">سجل فريقك</span><h2>نتائج مقابلاتي</h2><p>تظهر هنا تلقائياً نتائج المباريات التي ينشرها مدير الملعب ويكون فريقك أحد طرفيها.</p></div></div>
@@ -69,9 +65,14 @@
       <p id="teamAdminMessageStatus" class="form-message"></p>
     </form>
   </section>
+  <section class="panel notifications-panel">
+    <div class="section-title"><div><span class="eyebrow dark">تنبيهات حسابك</span><h2>الإشعارات <span id="notificationCount" class="notification-count hidden">0</span></h2><p>ستصلك هنا موافقات الحجوزات والتحديثات الخاصة بفريقك.</p></div></div>
+    <div id="teamNotifications" class="team-notifications"><div class="empty">جارٍ تحميل الإشعارات...</div></div>
+  </section>
+
   <p class="footnote">بعد قبول التحدي، يمكن للفريقين التواصل في محادثة خاصة يطّلع عليها أيضاً مدير الملعب.</p>
   <button class="back home-back-btn" id="homeBtnBottom" type="button">← العودة إلى الموقع الرئيسي</button>
 </main>
-<script type="module" src="team.js?v=challenge-first-chat-push-20261129"></script>
+<script type="module" src="team.js?v=notifications-bottom-delete-20261129"></script>
 </body>
 </html>
