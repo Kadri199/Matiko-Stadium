@@ -133,6 +133,7 @@ function challengeCard(item, own=false) {
         await updateDoc(doc(db,"challenges",item.id),{
           status:"accepted",acceptedByUid:currentUser.uid,acceptedByName:profile.fullName,acceptedAt:serverTimestamp()
         });
+        await addDoc(collection(db,"notifications"),{userUid:OWNER_UID,title:"تم قبول تحدٍ",body:(profile.fullName||"فريق")+" قبل تحدي "+(d.teamName||"فريق")+" يوم "+(d.day||"")+" على الساعة "+(d.time||""),type:"challenge_accepted",bookingId:"",read:false,createdAt:serverTimestamp()});
         showMessage("pageMessage","تم قبول التحدي. سيظهر ضمن تحدياتك.");
         watchTeamNotifications();
     await Promise.all([loadChallenges(),loadTeamMatches()]);
@@ -262,6 +263,7 @@ $("challengeForm").addEventListener("submit",async e=>{
       status:"open",
       createdAt:serverTimestamp()
     });
+    await addDoc(collection(db,"notifications"),{userUid:OWNER_UID,title:"تحدٍ جديد",body:(profile.fullName||"فريق")+" نشر تحدياً ليوم "+day+" على الساعة "+time,type:"challenge_new",bookingId:"",read:false,createdAt:serverTimestamp()});
     e.target.reset();
     showMessage("challengeMessage","تم نشر التحدي بنجاح، وأصبح ظاهراً للفرق الأخرى.",false);
     await loadChallenges();
