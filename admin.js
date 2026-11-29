@@ -378,16 +378,19 @@ function watchAdminChallenges(){
   });
 }
 async function getBookingNotificationRecipients(booking){
-  const directorySnap=await getDocs(collection(db,"teamDirectory"));
-  const directory=directorySnap.docs.map(team=>({uid:team.id,...team.data()}));
+  // Resolve recipients from the authoritative user profiles, not the optional
+  // teamDirectory mirror, which may be missing or out of date.
+  const usersSnap=await getDocs(collection(db,"users"));
+  const teamProfiles=usersSnap.docs
+    .filter(team=>team.data().role==="team")
+    .map(team=>({uid:team.id,fullName:String(team.data().fullName||"").trim()}));
+  const names=[booking.teamName,booking.opponentName]
+    .map(name=>String(name||"").trim())
+    .filter(Boolean);
   const recipients=[
     booking.teamUid&&booking.teamUid!=="admin"?booking.teamUid:null,
     booking.opponentUid&&booking.opponentUid!=="admin"?booking.opponentUid:null,
-    ...directory
-      .filter(team=>[booking.teamName,booking.opponentName].some(name=>
-        String(name||"").trim()&&String(team.fullName||"").trim()===String(name||"").trim()
-      ))
-      .map(team=>team.uid)
+    ...teamProfiles.filter(team=>names.includes(team.fullName)).map(team=>team.uid)
   ];
   return [...new Set(recipients.filter(uid=>uid&&uid!=="admin"))];
 }
