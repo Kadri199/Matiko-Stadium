@@ -280,7 +280,7 @@ service cloud.firestore {
             )
           )
         )
-        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt","chatType","chatId","senderUid"])
+        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt","chatType","chatId","senderUid","newsId"])
         && request.resource.data.userUid is string
         && request.resource.data.title is string
         && request.resource.data.body is string
