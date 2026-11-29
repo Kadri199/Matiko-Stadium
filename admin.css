@@ -21,3 +21,16 @@
 .record-actions .booking-delete-btn{min-width:58px!important;padding:6px 14px!important;display:inline-grid!important;place-items:center!important;align-self:center!important;border:1px solid #b91c1c!important;border-radius:14px!important;background:#dc2626!important;color:#ffeb3b!important;font-size:13px!important;font-weight:900!important;line-height:1.5!important;cursor:pointer!important;flex:0 0 auto!important;box-shadow:0 2px 5px #991b1b55!important}
 .record-actions .booking-delete-btn:hover{background:#b91c1c!important;border-color:#991b1b!important}
 .record-actions .booking-delete-btn:disabled{opacity:.55!important;cursor:wait!important}
+
+
+.admin-notifications-section{margin:22px 0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.admin-notifications-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.admin-notifications-heading h2{font-size:17px;margin:0}
+.admin-notifications-heading span{font-size:12px;font-weight:800;color:var(--green)}
+.admin-notifications-list{display:grid;gap:10px}
+.admin-notification{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #dbe8df;border-right:4px solid var(--green2);border-radius:12px;background:#f7fbf8}
+.admin-notification.is-read{opacity:.7;border-right-color:#aab9b0;background:#fafcfb}
+.admin-notification strong{display:block;font-size:14px}
+.admin-notification p{margin:3px 0;font-size:13px}
+.admin-notification small{font-size:11px;color:var(--muted)}
+@media(max-width:600px){.admin-notification{align-items:flex-start;flex-direction:column}.admin-notifications-section{padding:13px}}
