@@ -436,7 +436,29 @@ function watchAdminDirectMessages(){
     });
   },error=>{const host=$("adminDirectMessagesList");if(host)host.innerHTML='<div class="empty-state">تعذر تحميل الفرق: '+error.message+'</div>';});
 }
-let adminChallengesUnsubscribe=null;
+
+function openAdminGroupCreator(){
+ const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10002;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
+ const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(520px,100%);max-height:85vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;font-family:Cairo,sans-serif;color:#18352b";
+ const title=document.createElement("h2");title.textContent="إنشاء مجموعة رسائل";const hint=document.createElement("p");hint.textContent="اختر حتى 3 فرق (فريق أساسي وفريقان إضافيان).";
+ const list=document.createElement("div");list.style.cssText="display:grid;gap:8px;max-height:48vh;overflow:auto;padding:8px 2px";const status=document.createElement("p");status.style.color="#a34d43";
+ const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="إلغاء";cancel.className="btn btn-ghost";const create=document.createElement("button");create.type="button";create.textContent="إنشاء المجموعة";create.className="btn btn-primary";actions.append(cancel,create);panel.append(title,hint,list,status,actions);overlay.append(panel);document.body.append(overlay);
+ const chosen=new Set();let teams=[],stop=null,closed=false;const close=()=>{if(closed)return;closed=true;stop?.();overlay.remove();};cancel.onclick=close;overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+ stop=onSnapshot(collection(db,"users"),snap=>{teams=snap.docs.filter(x=>x.data().role==="team").map(x=>({uid:x.id,name:x.data().fullName||"فريق"})).sort((x,y)=>x.name.localeCompare(y.name,"ar"));list.innerHTML="";
+ teams.forEach(x=>{const label=document.createElement("label");label.style.cssText="display:flex;gap:10px;padding:9px;border:1px solid #e0e9e3;border-radius:10px";const cb=document.createElement("input");cb.type="checkbox";cb.checked=chosen.has(x.uid);cb.onchange=()=>{if(cb.checked&&chosen.size>=3){cb.checked=false;status.textContent="الحد الأقصى 3 فرق.";return;}cb.checked?chosen.add(x.uid):chosen.delete(x.uid);status.textContent="المختار: "+chosen.size+"/3";};const name=document.createElement("span");name.textContent=x.name;label.append(cb,name);list.append(label);});});
+ create.onclick=async()=>{if(!chosen.size){status.textContent="اختر فريقاً واحداً على الأقل.";return;}create.disabled=true;try{const people=teams.filter(x=>chosen.has(x.uid));const ref=await addDoc(collection(db,"adminGroupConversations"),{participantUids:people.map(x=>x.uid),participantNames:people.map(x=>x.name),createdByUid:OWNER_UID,createdAt:serverTimestamp()});close();openAdminGroupChat(ref.id,people);}catch(e){status.textContent=e.message;create.disabled=false;}};
+}
+function openAdminGroupChat(id,people){
+ const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10003;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
+ const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(620px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;font-family:Cairo,sans-serif;color:#18352b";
+ const head=document.createElement("div");head.style.cssText="display:flex;justify-content:space-between;gap:8px";const title=document.createElement("h2");title.textContent="مجموعة: "+people.map(x=>x.name).join("، ");const close=document.createElement("button");close.textContent="إغلاق";close.type="button";close.className="btn btn-ghost";head.append(title,close);
+ const box=document.createElement("div");box.style.cssText="flex:1;min-height:0;overflow:auto;background:#f4f8f5;border-radius:12px;padding:10px;margin:10px 0;display:flex;flex-direction:column;gap:8px";
+ const form=document.createElement("form");form.style.cssText="display:flex;gap:8px";const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.required=true;input.placeholder="اكتب رسالة للمجموعة";input.style.cssText="flex:1;min-width:0;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px Cairo";const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.className="btn btn-primary";form.append(input,send);panel.append(head,box,form);overlay.append(panel);document.body.append(overlay);
+ let stop=null,closed=false;const finish=()=>{if(closed)return;closed=true;stop?.();document.removeEventListener("keydown",key);overlay.remove();};const key=e=>{if(e.key==="Escape")finish();};document.addEventListener("keydown",key);close.onclick=finish;overlay.onclick=e=>{if(e.target===overlay)finish();};
+ stop=onSnapshot(collection(db,"adminGroupConversations",id,"messages"),snap=>{box.innerHTML="";snap.docs.sort((x,y)=>(x.data().createdAt?.seconds||0)-(y.data().createdAt?.seconds||0)).forEach(item=>{const d=item.data(),b=document.createElement("article");b.style.cssText="align-self:"+(d.senderUid===OWNER_UID?"flex-start":"flex-end")+";max-width:90%;background:"+(d.senderUid===OWNER_UID?"#e2f3e9":"#fff")+";border:1px solid #dce8df;border-radius:12px;padding:8px";const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");who.textContent=d.senderName||"مشارك";body.textContent=d.text||"";body.style.whiteSpace="pre-wrap";time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";b.append(who,body,time);box.append(b);});box.scrollTop=box.scrollHeight;},e=>box.textContent="تعذر تحميل المحادثة: "+e.message);
+ form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await addDoc(collection(db,"adminGroupConversations",id,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});input.value="";}catch(err){alert(err.message);}finally{send.disabled=false;}};
+}
+\nlet adminChallengesUnsubscribe=null;
 function renderAdminChallenges(snapshot){
   const host=$("challengesAdminList");
   if(!host)return;
@@ -842,7 +864,7 @@ onAuthStateChanged(auth,async user=>{
   ownerReady=true;$("ownerEmail").textContent=user.email;
   $("accessMessage").classList.add("hidden");$("dashboard").classList.remove("hidden");
   watchAdminNotifications();
-  watchAdminDirectMessages();
+  watchAdminDirectMessages();\n    $("createAdminGroupBtn")?.addEventListener("click",openAdminGroupCreator);
   setupAdminPushNotifications();
   await loadAll();
   const params=new URLSearchParams(location.search);
