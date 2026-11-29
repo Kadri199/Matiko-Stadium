@@ -110,6 +110,17 @@ function watchTeamAdminMessages(){
       bubble.append(who,body,time);host.append(bubble);
     });
     host.scrollTop=host.scrollHeight;
+    // Show a prominent banner whenever the latest message is from the stadium admin.
+    const banner=$("adminReplyBanner");
+    const latest=docs.length?docs[docs.length-1].data():null;
+    if(banner){
+      const adminHasReplied=!!latest&&latest.senderUid!==currentUser.uid;
+      banner.style.display=adminHasReplied?"block":"none";
+      banner.onclick=()=>{
+        $("teamAdminChatPanel")?.scrollIntoView({behavior:"smooth",block:"start"});
+        banner.style.display="none";
+      };
+    }
   },error=>showMessage("teamAdminMessageStatus","تعذر تحميل رسائل الإدارة: "+error.message,true));
 }
 $("teamAdminMessageForm").addEventListener("submit",async e=>{
