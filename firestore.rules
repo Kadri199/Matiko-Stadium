@@ -172,6 +172,25 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Private direct messages between each team and the stadium owner.
+    match /adminConversations/{teamUid}/messages/{messageId} {
+      function canAccessAdminConversation() {
+        return isOwner() || (signedIn() && request.auth.uid == teamUid
+          && get(/databases/$(database)/documents/users/$(teamUid)).data.role == "team");
+      }
+      allow read: if canAccessAdminConversation();
+      allow create: if canAccessAdminConversation()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly(["senderUid","senderName","text","createdAt"]);
+      allow update, delete: if false;
+    }
+
     // Everything else remains closed until its data model and permissions
     // are implemented deliberately.
     // Private in-profile notifications: owner creates them; each team reads and marks only its own.
