@@ -90,7 +90,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          APP_VERSION_CODE: ${{ 1000 + github.run_number }}
+          APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
           python - <<'PY'
@@ -116,7 +116,7 @@ jobs:
           """
           if "signingConfigs {" not in gradle:
               gradle = gradle.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
-          gradle, n_release = re.subn(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', gradle, count=1)
+          gradle, n_release = re.subn(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', gradle, count=1)
           if not n_release:
               raise SystemExit("Could not attach the release signing configuration.")
           path.write_text(gradle)
