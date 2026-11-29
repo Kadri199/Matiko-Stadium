@@ -864,7 +864,8 @@ onAuthStateChanged(auth,async user=>{
   ownerReady=true;$("ownerEmail").textContent=user.email;
   $("accessMessage").classList.add("hidden");$("dashboard").classList.remove("hidden");
   watchAdminNotifications();
-  watchAdminDirectMessages();\n    $("createAdminGroupBtn")?.addEventListener("click",openAdminGroupCreator);
+  watchAdminDirectMessages();
+  $("createAdminGroupBtn")?.addEventListener("click",openAdminGroupCreator);
   setupAdminPushNotifications();
   await loadAll();
   const params=new URLSearchParams(location.search);
