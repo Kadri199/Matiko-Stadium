@@ -724,6 +724,8 @@ $("requestForm").addEventListener("submit", async e => {
     const opponent=$("teamTwo").value==="__other__"?$("teamTwoOther").value.trim():String(opponentProfile?.fullName||"").trim();
     if(!opponent) throw new Error("يرجى اختيار فريق منافس صالح أو إدخال اسم الفريق الآخر.");
     if(selectedOpponentUid && selectedOpponentUid===currentUser.uid) throw new Error("لا يمكنك اختيار فريقك لمواجهته.");
+    const normalizeTeamName=value=>String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g,"").toLowerCase();
+    if(normalizeTeamName(opponent)===normalizeTeamName(teamName)) throw new Error("لا يمكنك اختيار اسم فريقك لمواجهته.");
     await addDoc(collection(db,"bookings"),{
       teamUid:currentUser.uid,teamEmail:currentUser.email||"",teamName,
       opponentUid:selectedOpponentUid,opponentName:opponent,day:selectedDay,time:selectedSlot,
