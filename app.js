@@ -731,6 +731,7 @@ $("requestForm").addEventListener("submit", async e => {
       opponentUid:selectedOpponentUid,opponentName:opponent,day:selectedDay,time:selectedSlot,
       note:$("requestNote").value.trim(),status:"pending",createdAt:serverTimestamp()
     });
+    await addDoc(collection(db,"notifications"),{userUid:"hU0pqkyVYMYhBQ5GBAPHcHemph23",title:"طلب حجز جديد",body:teamName+" طلب مباراة ضد "+opponent+" يوم "+selectedDay+" على الساعة "+selectedSlot,type:"booking_request",bookingId:"",read:false,createdAt:serverTimestamp()});
     e.target.reset();populateOpponentOptions();
     showMessage("requestMessage","تم إرسال طلب الحجز بنجاح. يبقى الطلب قيد الانتظار حتى موافقة إدارة الملعب.",false);
   } catch(err) { showMessage("requestMessage","تعذر إرسال الطلب: "+err.message); }
