@@ -696,10 +696,34 @@ $("newsForm").addEventListener("submit",async e=>{
       message("newsMessage","جارٍ رفع الصورة...");
       imageUrl=await uploadNewsImage(selectedNewsImage);
     }
-    await addDoc(collection(db,"news"),{
-      title:$("newsTitle").value.trim(),body:$("newsBody").value.trim(),
+    const newsTitleValue=$("newsTitle").value.trim();
+    const newsBodyValue=$("newsBody").value.trim();
+    const newsRef=await addDoc(collection(db,"news"),{
+      title:newsTitleValue,body:newsBodyValue,
       imageUrl,videoUrl,videoType,videoOrientation,createdAt:serverTimestamp()
     });
+
+    // Notify every registered team. The existing push sender will also deliver
+    // these notification documents to teams with a registered Android device.
+    const usersSnap=await getDocs(collection(db,"users"));
+    const teamUids=usersSnap.docs
+      .filter(user=>user.data().role==="team")
+      .map(user=>user.id);
+    if(teamUids.length){
+      const notificationBatch=writeBatch(db);
+      teamUids.forEach(uid=>{
+        notificationBatch.set(doc(collection(db,"notifications")),{
+          userUid:uid,
+          title:"خبر جديد في Matiko Stadium",
+          body:newsTitleValue,
+          type:"news",
+          newsId:newsRef.id,
+          read:false,
+          createdAt:serverTimestamp()
+        });
+      });
+      await notificationBatch.commit();
+    }
     e.target.reset();selectedNewsImage=null;
     $("newsImagePreviewWrap").classList.add("hidden");
     $("newsImagePreview").removeAttribute("src");
