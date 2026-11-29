@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
-  collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot
+  collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp, onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const OWNER_UID = "hU0pqkyVYMYhBQ5GBAPHcHemph23";
@@ -412,7 +412,26 @@ async function loadBookings(){
             const conflict=allBookings.docs.some(x=>x.id!==item.id&&normalizeBookingValue(x.data().day)===normalizeBookingValue(d.day)&&normalizeBookingValue(x.data().time)===normalizeBookingValue(d.time)&&x.data().status==="approved");
             if(conflict) throw new Error("هذا الموعد محجوز بالفعل. اختر طلباً آخر.");
           }
-          await updateDoc(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
+          if(status==="approved"){
+            const directorySnap=await getDocs(collection(db,"teamDirectory"));
+            const directory=directorySnap.docs.map(team=>({uid:team.id,...team.data()}));
+            const opponentProfile=d.opponentUid
+              ? directory.find(team=>team.uid===d.opponentUid)
+              : directory.find(team=>team.uid!==d.teamUid&&String(team.fullName||"").trim()===String(d.opponentName||"").trim());
+            const recipients=[d.teamUid,opponentProfile?.uid].filter((uid,index,array)=>uid&&uid!=="admin"&&array.indexOf(uid)===index);
+            const batch=writeBatch(db);
+            batch.update(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
+            const notificationBody="تمت الموافقة على حجز مباراة "+(d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+" يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".";
+            recipients.forEach(uid=>{
+              batch.set(doc(db,"notifications",item.id+"_"+uid),{
+                userUid:uid,title:"تمت الموافقة على طلب الحجز",body:notificationBody,
+                type:"booking_approved",bookingId:item.id,read:false,createdAt:serverTimestamp()
+              });
+            });
+            await batch.commit();
+          }else{
+            await updateDoc(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
+          }
           await loadBookings();
         }catch(e){alert("تعذر تحديث الطلب: "+e.message);btn.disabled=false;}
       });
