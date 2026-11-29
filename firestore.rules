@@ -69,7 +69,7 @@ service cloud.firestore {
         && request.resource.data.time is string
         && request.resource.data.status == "pending"
         && request.resource.data.keys().hasOnly([
-          "teamUid", "teamEmail", "teamName", "opponentName",
+          "teamUid", "teamEmail", "teamName", "opponentUid", "opponentName",
           "day", "time", "note", "status", "createdAt"
         ]));
       // Homepage may LIST only approved bookings; pending/rejected requests stay private.
