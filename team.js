@@ -175,7 +175,7 @@ function openChallengeChat(challengeId, challengeTitle, senderName){
     });
     messages.scrollTop=messages.scrollHeight;
   },error=>{messages.innerHTML="";const msg=document.createElement("p");msg.textContent="تعذر تحميل المحادثة: "+error.message;messages.append(msg);});
-  form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await addDoc(collection(db,"challenges",challengeId,"messages"),{senderUid:currentUser.uid,senderName,text:value,createdAt:serverTimestamp()});input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
+  form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const messagesRef=collection(db,"challenges",challengeId,"messages");const previous=await getDocs(messagesRef);await addDoc(messagesRef,{senderUid:currentUser.uid,senderName,text:value,createdAt:serverTimestamp()});if(previous.empty){const challengeSnap=await getDoc(doc(db,"challenges",challengeId));if(challengeSnap.exists()){const challenge=challengeSnap.data();const otherUid=challenge.teamUid===currentUser.uid?challenge.acceptedByUid:challenge.teamUid;await createFirstChatPushNotifications("challenge",challengeId,currentUser.uid,senderName,[OWNER_UID,otherUid],value);}}input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
 }
 function challengeCard(item, own=false) {
   const d=item.data();
