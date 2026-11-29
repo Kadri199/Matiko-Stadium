@@ -423,7 +423,7 @@ async function loadBookings(){
             batch.update(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
             const notificationBody="تمت الموافقة على حجز مباراة "+(d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+" يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".";
             recipients.forEach(uid=>{
-              batch.set(doc(db,"notifications",item.id+"_"+uid),{
+              batch.set(doc(collection(db,"notifications")),{
                 userUid:uid,title:"تمت الموافقة على طلب الحجز",body:notificationBody,
                 type:"booking_approved",bookingId:item.id,read:false,createdAt:serverTimestamp()
               });
