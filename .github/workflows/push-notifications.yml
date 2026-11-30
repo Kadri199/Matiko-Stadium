@@ -1,8 +1,6 @@
 name: Send Matiko Stadium push notifications
 
 on:
-  schedule:
-    - cron: "2-59/5 * * * *"
   workflow_dispatch:
 
 permissions:
