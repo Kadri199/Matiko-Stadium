@@ -895,6 +895,7 @@ $("newsForm").addEventListener("submit",async e=>{
           title:"خبر جديد في Matiko Stadium",
           body:newsTitleValue,
           type:"news",
+          bookingId:"",
           newsId:newsRef.id,
           read:false,
           createdAt:serverTimestamp()
