@@ -20,10 +20,17 @@ async function main() {
 
   let sent = 0;
   let skipped = 0;
+  let pending = 0;
+  let noDeviceToken = 0;
+  let missingRecipient = 0;
+  let attemptedNotifications = 0;
+  let failedDeviceAttempts = 0;
+  const fcmErrors = {};
 
   for (const notificationDoc of snapshot.docs) {
     const notification = notificationDoc.data();
     if (notification.pushSentAt || notification.pushSkippedAt) continue;
+    pending++;
 
     const createdAt = notification.createdAt && notification.createdAt.toDate
       ? notification.createdAt.toDate().getTime()
@@ -38,6 +45,7 @@ async function main() {
     const uid = String(notification.userUid || "");
     if (!uid) {
       await notificationDoc.ref.update({ pushSkippedAt: FieldValue.serverTimestamp() });
+      missingRecipient++;
       skipped++;
       continue;
     }
@@ -48,8 +56,15 @@ async function main() {
       .map(doc => ({ id: doc.id, token: String(doc.data().token || doc.id) }))
       .filter(item => item.token);
 
-    if (!tokens.length) continue;
+    if (!tokens.length) {
+      noDeviceToken++;
+      console.warn(
+        `No registered device token for notification ${notificationDoc.id}; recipient UID ends with ...${uid.slice(-6)}. Notification remains pending.`
+      );
+      continue;
+    }
 
+    attemptedNotifications++;
     const response = await messaging.sendEachForMulticast({
       tokens: tokens.map(item => item.token),
       notification: {
@@ -71,8 +86,14 @@ async function main() {
     const deletions = [];
     response.responses.forEach((result, index) => {
       if (result.success) sent++;
-      else if (invalidCodes.has(result.error && result.error.code)) {
-        deletions.push(tokenSnapshot.docs.find(doc => doc.id === tokens[index].id).ref.delete());
+      else {
+        failedDeviceAttempts++;
+        const code = String(result.error && result.error.code || "unknown");
+        fcmErrors[code] = (fcmErrors[code] || 0) + 1;
+        if (invalidCodes.has(code)) {
+          const tokenDoc = tokenSnapshot.docs.find(doc => doc.id === tokens[index].id);
+          if (tokenDoc) deletions.push(tokenDoc.ref.delete());
+        }
       }
     });
     if (deletions.length) await Promise.all(deletions);
@@ -85,7 +106,13 @@ async function main() {
     }
   }
 
-  console.log(`Push run complete. Successful device deliveries: ${sent}. Old/invalid notifications skipped: ${skipped}.`);
+  console.log(
+    `Push run complete. Notifications scanned: ${snapshot.size}. Pending: ${pending}. ` +
+    `Notifications attempted: ${attemptedNotifications}. Successful device deliveries: ${sent}. ` +
+    `No device token: ${noDeviceToken}. Missing recipient UID: ${missingRecipient}. ` +
+    `Old/invalid notifications skipped: ${skipped}. Failed device attempts: ${failedDeviceAttempts}. ` +
+    `FCM errors: ${JSON.stringify(fcmErrors)}.`
+  );
 }
 
 main().catch(error => {
