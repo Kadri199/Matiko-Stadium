@@ -21,35 +21,48 @@ function showMessage(id, value, error=false) {
   const el=$(id); el.textContent=value; el.style.color=error?"#a34d43":"#16704d";
 }
 
+let activePushUid=null;
+let teamPushListenersReady=false;
 async function setupTeamPushNotifications(){
-  // Push notifications are available only inside the installed Android app.
-  if(!window.Capacitor?.isNativePlatform?.())return;
+  // Re-register the same phone for whichever team account is currently signed in.
+  if(!window.Capacitor?.isNativePlatform?.()||!currentUser?.uid)return;
+  activePushUid=currentUser.uid;
   try{
     const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
     if(!PushNotifications)throw new Error("Push Notifications plugin is not available in this app build.");
-    await PushNotifications.addListener("registration",async token=>{
-      try{
-        await setDoc(doc(db,"users",currentUser.uid,"deviceTokens",token.value),{
-          token:token.value,
-          platform:"android",
-          userUid:currentUser.uid,
-          updatedAt:serverTimestamp()
-        });
-        console.info("Matiko Stadium push token registered.");
-      }catch(error){console.error("Could not save push token:",error);}
-    });
-    await PushNotifications.addListener("registrationError",error=>{
-      console.error("Matiko Stadium push registration failed:",error);
-    });
-    await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
-      const target=action.notification?.data?.url;
-      if(typeof target==="string"&&target.startsWith("/"))location.href=target;
-    });
+    if(!teamPushListenersReady){
+      await PushNotifications.addListener("registration",async token=>{
+        // Read the active account when this registration event arrives. This lets
+        // one Android device register its token under multiple team accounts.
+        const uid=activePushUid;
+        if(!uid||!token?.value)return;
+        try{
+          await setDoc(doc(db,"users",uid,"deviceTokens",token.value),{
+            token:token.value,
+            platform:"android",
+            userUid:uid,
+            updatedAt:serverTimestamp()
+          },{merge:true});
+          console.info("Matiko Stadium push token registered for account:",uid);
+        }catch(error){console.error("Could not save push token:",error);}
+      });
+      await PushNotifications.addListener("registrationError",error=>{
+        console.error("Matiko Stadium push registration failed:",error);
+      });
+      await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
+        const target=action.notification?.data?.url;
+        if(typeof target==="string"&&target.startsWith("/"))location.href=target;
+      });
+      teamPushListenersReady=true;
+    }
     let permission=await PushNotifications.checkPermissions();
     if(permission.receive==="prompt"||permission.receive==="prompt-with-rationale"){
       permission=await PushNotifications.requestPermissions();
     }
-    if(permission.receive==="granted")await PushNotifications.register();
+    if(permission.receive==="granted"){
+      // Called after every successful team login, not just the first app install.
+      await PushNotifications.register();
+    }
   }catch(error){
     console.error("Matiko Stadium push setup failed:",error);
   }
