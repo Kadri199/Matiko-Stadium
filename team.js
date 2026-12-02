@@ -98,24 +98,27 @@ async function activateTeamNotifications(){
 }
 $("activateTeamNotifications")?.addEventListener("click",activateTeamNotifications);
 
+function notificationIsRead(data){
+  return data.read===true||data.isRead===true||data.seen===true||data.status==="read";
+}
 function watchTeamNotifications(){
   const host=$("teamNotifications");
   if(!host||!currentUser)return;
   onSnapshot(query(collection(db,"notifications"),where("userUid","==",currentUser.uid)),snapshot=>{
-    const items=snapshot.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
-    const unread=items.filter(item=>item.data().read!==true).length;
-    $("notificationCount").textContent=unread;
-    $("notificationCount").classList.toggle("hidden",unread===0);
+    const items=snapshot.docs.filter(item=>!notificationIsRead(item.data())).sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+    $("notificationCount").textContent=items.length;
+    $("notificationCount").classList.toggle("hidden",items.length===0);
     host.innerHTML="";
-    if(!items.length){host.innerHTML='<div class="empty">لا توجد إشعارات حالياً. ستظهر هنا موافقات الحجوزات والتنبيهات الجديدة.</div>';return;}
+    if(!items.length){host.innerHTML='<div class="empty">لا توجد إشعارات جديدة حالياً.</div>';return;}
     items.forEach(item=>{
-      const d=item.data(),card=document.createElement("article");card.className="team-notification"+(d.read===true?" is-read":"");
+      const d=item.data(),card=document.createElement("article");card.className="team-notification";
       const content=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("p"),date=document.createElement("small");
       title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"لديك تحديث جديد.";
       date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
       content.append(title,body,date);card.append(content);
-      if(d.read!==true){const mark=document.createElement("button");mark.type="button";mark.className="btn btn-outline notification-read-btn";mark.textContent="تمت القراءة";mark.addEventListener("click",async()=>{mark.disabled=true;try{await deleteDoc(doc(db,"notifications",item.id));}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});card.append(mark);}
-      host.append(card);
+      const mark=document.createElement("button");mark.type="button";mark.className="btn btn-outline notification-read-btn";mark.textContent="تمت القراءة";
+      mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()});}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});
+      card.append(mark);host.append(card);
     });
   },error=>showMessage("pageMessage","تعذر تحميل الإشعارات: "+error.message,true));
 }
