@@ -76,7 +76,7 @@ function showApprovedMatch(match){
   adminResultButton.classList.toggle("hidden",!isOwnerAccount(currentUser));
   adminResultButton.onclick=()=>{
     if(!isOwnerAccount(currentUser))return;
-    const params=new URLSearchParams({panel:"results",bookingResult:"1",team1:match.teamName||"",team2:match.opponentName||"",day:match.day||"",time:match.time||""});
+    const params=new URLSearchParams({panel:"results",bookingResult:"1",bookingId:match.id||"",team1:match.teamName||"",team2:match.opponentName||"",day:match.day||"",time:match.time||""});
     location.href="admin.html?"+params.toString();
   };
   matchInfoBackdrop.classList.add("open");
@@ -127,7 +127,7 @@ onSnapshot(doc(db, "settings", "schedule"), snapshot => {
 onSnapshot(query(collection(db, "bookings"), where("status", "==", "approved")), snapshot => {
   approvedMatches = new Map();
   snapshot.docs.forEach(item => {
-    const match = item.data();
+    const match = {id:item.id,...item.data()};
     if (match.day && match.time) approvedMatches.set(normalizeMatchKey(match.day,match.time), match);
   });
   renderSlots();
@@ -253,17 +253,18 @@ function renderHomepageNews(snapshot) {
 }
 
 let latestResultsSnapshot = null;
-function renderHomepageResults(snapshot) {
-  latestResultsSnapshot = snapshot;
+let latestApprovedBookingsSnapshot = null;
+function renderHomepageResults() {
   const host = $("resultsList");
   host.innerHTML = "";
-  const items = snapshot.docs
-    .map(item => ({ id: item.id, ...item.data() }))
-    .sort((a, b) => {
-      const ta = a.createdAt?.seconds || (a.date ? Date.parse(a.date) / 1000 : 0);
-      const tb = b.createdAt?.seconds || (b.date ? Date.parse(b.date) / 1000 : 0);
-      return tb - ta;
-    });
+  const previousResults = (latestResultsSnapshot?.docs || []).map(item => ({ id:item.id, ...item.data(), _upcoming:false }));
+  const upcomingBookings = (latestApprovedBookingsSnapshot?.docs || []).map(item => ({ id:item.id, ...item.data(), _upcoming:true }));
+  const items = [...upcomingBookings,...previousResults].sort((a,b)=>{
+    if(a._upcoming!==b._upcoming)return a._upcoming?-1:1;
+    const ta=a.createdAt?.seconds||(a.date?Date.parse(a.date)/1000:0);
+    const tb=b.createdAt?.seconds||(b.date?Date.parse(b.date)/1000:0);
+    return tb-ta;
+  });
 
   if (!items.length) {
     host.innerHTML = '<article class="result-card"><div class="result-date">لا توجد نتائج منشورة بعد</div><div class="score-row"><strong>ننتظر المباراة القادمة</strong></div></article>';
@@ -290,12 +291,14 @@ function renderHomepageResults(snapshot) {
     brand.textContent = "MATIKO SPORTS";
     const status = document.createElement("span");
     status.className = "broadcast-status";
-    status.textContent = "نهاية المباراة";
+    status.textContent = item._upcoming ? "مباراة مؤكدة" : "نهاية المباراة";
     top.append(brand, status);
 
     const date = document.createElement("div");
     date.className = "broadcast-date";
-    if (item.date) {
+    if(item._upcoming){
+      date.textContent="📅 "+(item.day||"موعد المباراة");
+    }else if (item.date) {
       const parsed = new Date(item.date + "T00:00:00");
       date.textContent = Number.isNaN(parsed.getTime()) ? item.date : parsed.toLocaleDateString("ar-DZ", { day: "numeric", month: "long", year: "numeric" });
     } else {
@@ -433,7 +436,7 @@ function renderHomepageResults(snapshot) {
     const team2 = makeTeam(item.team2, "away");
     const homeScore = Number(item.score1);
     const awayScore = Number(item.score2);
-    if (Number.isFinite(homeScore) && Number.isFinite(awayScore) && homeScore !== awayScore) {
+    if (!item._upcoming && Number.isFinite(homeScore) && Number.isFinite(awayScore) && homeScore !== awayScore) {
       const winnerTeam = homeScore > awayScore ? team1 : team2;
       const winnerCrest = winnerTeam.querySelector(".broadcast-crest-img, .broadcast-crest");
       if (winnerCrest) winnerCrest.classList.add("broadcast-winner-crest");
@@ -441,9 +444,9 @@ function renderHomepageResults(snapshot) {
     const score = document.createElement("div");
     score.className = "broadcast-score";
     const numbers = document.createElement("strong");
-    numbers.textContent = String(item.score1 ?? "—") + " : " + String(item.score2 ?? "—");
+    numbers.textContent = item._upcoming ? "—  VS  —" : String(item.score1 ?? "—") + " : " + String(item.score2 ?? "—");
     const fullTime = document.createElement("span");
-    fullTime.textContent = "FULL TIME";
+    fullTime.textContent = item._upcoming ? "UPCOMING MATCH" : "FULL TIME";
     score.append(numbers, fullTime);
     scoreRow.append(team1, score, team2);
 
@@ -494,15 +497,31 @@ function renderHomepageResults(snapshot) {
       return column;
     };
     scorers.append(addScorers(item.scorers1, "home"), addScorers(item.scorers2, "away"));
-    card.append(top, date, time, scoreRow, scorerTitle, scorers);
+    if(item._upcoming){
+      const upcomingNote=document.createElement("div");
+      upcomingNote.className="broadcast-upcoming-note";
+      upcomingNote.textContent="المباراة مؤكدة — "+(item.time||"");
+      card.append(top,date,time,scoreRow,upcomingNote);
+    }else{
+      card.append(top,date,time,scoreRow,scorerTitle,scorers);
+    }
 
     host.appendChild(card);
   });
 }
 
-onSnapshot(collection(db, "results"), renderHomepageResults, error => {
+onSnapshot(collection(db, "results"), snapshot => {
+  latestResultsSnapshot=snapshot;
+  renderHomepageResults();
+}, error => {
   console.error("Could not load homepage results:", error);
   $("resultsList").innerHTML = '<article class="result-card"><div class="result-date">تعذر تحميل النتائج</div><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
+});
+onSnapshot(query(collection(db,"bookings"),where("status","==","approved")),snapshot=>{
+  latestApprovedBookingsSnapshot=snapshot;
+  renderHomepageResults();
+},error=>{
+  console.error("Could not load confirmed matches for homepage:",error);
 });
 
 onSnapshot(collection(db, "news"), renderHomepageNews, error => {
@@ -752,7 +771,7 @@ onAuthStateChanged(auth, async user => {
   populateOpponentOptions();
   $("teamOne").value = "";
   document.body.classList.toggle("owner-signed-in", isOwnerAccount(user));
-  if (latestResultsSnapshot) renderHomepageResults(latestResultsSnapshot);
+  if (latestResultsSnapshot || latestApprovedBookingsSnapshot) renderHomepageResults();
   const teamHeader = $("teamHeaderAccount");
   teamHeader.classList.add("hidden");
   $("loginOpen").classList.remove("hidden");
