@@ -835,12 +835,14 @@ $("resultForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!ownerReady)return;
   try{
     const bookingId=new URLSearchParams(location.search).get("bookingId")||"";
+    let bookingCrests={};
+    if(bookingId){const bookingSnap=await getDoc(doc(db,"bookings",bookingId));if(bookingSnap.exists())bookingCrests=bookingSnap.data();}
     const resultRef=doc(collection(db,"results"));
     const resultBatch=writeBatch(db);
     resultBatch.set(resultRef,{
       date:$("matchDate").value,time:$("resultTime").value,team1:$("resultTeam1").value.trim(),score1:Number($("score1").value),
       team2:$("resultTeam2").value.trim(),score2:Number($("score2").value),
-      crest1:$("resultCrest1").value,crest2:$("resultCrest2").value,
+      crest1:$("resultCrest1").value||bookingCrests.crest1||"",crest2:$("resultCrest2").value||bookingCrests.crest2||"",
       scorers1:parseScorers($("scorers1").value),scorers2:parseScorers($("scorers2").value),
       bookingId,createdAt:serverTimestamp()
     });
@@ -1051,9 +1053,8 @@ onAuthStateChanged(auth,async user=>{
     $("resultTeam2").value=team2;
     $("resultTeam1").readOnly=true;
     $("resultTeam2").readOnly=true;
+    updateResultTeamLabels();
     ["matchDate","resultTime","resultTeam1","resultTeam2","resultCrest1","resultCrest2"].forEach(id=>$ (id).closest("label")?.classList.add("hidden"));
-    $("resultCrest1").closest(".form-grid")?.classList.add("hidden");
-    $("resultCrest1").closest(".form-grid")?.nextElementSibling?.classList.add("hidden");
     const currentTimes=Array.from($("resultTime").options).map(option=>option.value);
     setResultTimeOptions(time?[...currentTimes,time]:currentTimes,time);
     activateAdminPanel("results");
