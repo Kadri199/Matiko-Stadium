@@ -64,6 +64,9 @@ async function prepareAdminPushNotifications(){
     await PushNotifications.addListener("registrationError",error=>console.error("Admin push registration failed:",error));
     adminPushListenersReady=true;
   }
+  // If permission was granted earlier, silently refresh the owner device-token registration.
+  const existingPermission=await PushNotifications.checkPermissions();
+  if(existingPermission.receive==="granted")await PushNotifications.register();
 }
 async function refreshAdminPushButton(){
   const button=$("activateAdminNotifications"),status=$("adminPushActivationMessage");
