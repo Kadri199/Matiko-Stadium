@@ -368,6 +368,74 @@ async function openResultTimeEditor(currentTime="") {
     overlay.addEventListener("click",e=>{if(e.target===overlay)close(null);});
   });
 }
+function openCompleteResultEditor(data){
+  return new Promise(resolve=>{
+    const overlay=document.createElement("div");
+    overlay.style.cssText="position:fixed;inset:0;z-index:10010;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto";
+    const panel=document.createElement("section");
+    panel.dir="rtl";
+    panel.style.cssText="width:min(680px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 20px 60px #0005;color:#18352b;font-family:Cairo,sans-serif";
+    const heading=document.createElement("h2");
+    heading.textContent="تعديل المباراة";
+    heading.style.cssText="font-size:18px;margin:0 0 12px";
+    panel.append(heading);
+    const fields={};
+    const makeLabel=(text,control)=>{
+      const label=document.createElement("label");
+      label.textContent=text;
+      label.style.cssText="display:block;font-size:13px;font-weight:800;margin:10px 0 5px";
+      control.style.cssText="display:block;width:100%;box-sizing:border-box;border:1px solid #cbd9d0;border-radius:10px;padding:10px;background:#fff;color:#18352b;font:14px Cairo,sans-serif";
+      label.append(control);panel.append(label);return control;
+    };
+    const grid=document.createElement("div");
+    grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px";
+    [[data.team1,"score1",data.score1],[data.team2,"score2",data.score2]].forEach(([team,key,value])=>{
+      const wrap=document.createElement("div");
+      const label=document.createElement("label");
+      label.textContent="نتيجة "+team;
+      label.style.cssText="display:block;font-size:13px;font-weight:800;margin:10px 0 5px";
+      const input=document.createElement("input");input.type="number";input.min="0";input.step="1";input.value=value??"";
+      input.style.cssText="width:100%;box-sizing:border-box;border:1px solid #cbd9d0;border-radius:10px;padding:10px;font:16px Cairo,sans-serif";
+      label.append(input);wrap.append(label);grid.append(wrap);fields[key]=input;
+    });
+    panel.append(grid);
+    [[data.team1,"crest1",data.crest1],[data.team2,"crest2",data.crest2]].forEach(([team,key,value])=>{
+      const select=document.createElement("select");fillCrestSelect(select,value);
+      makeLabel("شعار "+team,select);fields[key]=select;
+      const preview=document.createElement("img");preview.alt="معاينة الشعار";
+      preview.style.cssText="display:block;width:58px;height:58px;object-fit:contain;margin:5px auto";
+      const refresh=()=>{preview.src=select.value||"";preview.style.display=select.value?"block":"none";};
+      select.addEventListener("change",refresh);refresh();panel.append(preview);
+    });
+    [[data.team1,"scorers1",data.scorers1],[data.team2,"scorers2",data.scorers2]].forEach(([team,key,value])=>{
+      const area=document.createElement("textarea");area.rows=4;area.value=value||"";
+      area.placeholder="اسم اللاعب - عدد الأهداف";
+      area.style.cssText="display:block;width:100%;box-sizing:border-box;border:1px solid #cbd9d0;border-radius:10px;padding:10px;font:14px/1.8 Cairo,sans-serif";
+      makeLabel("مسجلو "+team+" (كل لاعب في سطر)",area);fields[key]=area;
+    });
+    const hint=document.createElement("p");
+    hint.textContent="اكتب كل مسجل في سطر مستقل، ويمكن كتابة عدد أهدافه هكذا: محمد - 2";
+    hint.style.cssText="font-size:11px;color:#718078;margin:8px 0";
+    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:9px;margin-top:14px";
+    const cancel=document.createElement("button");cancel.type="button";cancel.textContent="إلغاء";
+    cancel.style.cssText="flex:1;border:1px solid #dce6df;border-radius:10px;padding:11px;background:#f5f8f5;color:#18352b;font:700 13px Cairo,sans-serif";
+    const save=document.createElement("button");save.type="button";save.textContent="حفظ التعديلات";
+    save.style.cssText="flex:1;border:0;border-radius:10px;padding:11px;background:#116149;color:#fff;font:800 13px Cairo,sans-serif";
+    actions.append(cancel,save);panel.append(hint,actions);overlay.append(panel);document.body.append(overlay);
+    let done=false;
+    const close=value=>{if(done)return;done=true;document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
+    const onKey=e=>{if(e.key==="Escape")close(null);};
+    document.addEventListener("keydown",onKey);
+    cancel.addEventListener("click",()=>close(null));
+    save.addEventListener("click",()=>{
+      if((fields.score1.value!==""&&Number(fields.score1.value)<0)||(fields.score2.value!==""&&Number(fields.score2.value)<0)){
+        alert("النتيجة يجب أن تكون صفراً أو أكبر.");return;
+      }
+      close({score1:fields.score1.value,score2:fields.score2.value,crest1:fields.crest1.value,crest2:fields.crest2.value,scorers1:fields.scorers1.value,scorers2:fields.scorers2.value});
+    });
+    overlay.addEventListener("click",e=>{if(e.target===overlay)close(null);});
+  });
+}
 function renderRecords(target, docs, type) {
   const host=$(target); host.innerHTML="";
   if(!docs.length){host.innerHTML='<div class="empty-state">لا توجد بيانات منشورة بعد.</div>';return;}
@@ -392,57 +460,56 @@ function renderRecords(target, docs, type) {
     const actions=document.createElement("div");actions.className="record-actions";
     if(type==="results"){
       const edit=document.createElement("button");
+      edit.type="button";
       edit.className="edit-btn";
-      edit.textContent="تعديل المسجلين";
+      edit.textContent="تعديل";
       edit.addEventListener("click",async()=>{
-        const current1=(d.scorers1||[]).map(x=>x.name+(Number(x.goals)>0?" - "+x.goals:"")).join("\n");
-        const current2=(d.scorers2||[]).map(x=>x.name+(Number(x.goals)>0?" - "+x.goals:"")).join("\n");
-        const entered=await openScorersEditor(d.team1||"الفريق الأول",d.team2||"الفريق الثاني",current1,current2);
+        const team1=d.team1||d.teamName||"الفريق الأول";
+        const team2=d.team2||d.opponentName||"الفريق الثاني";
+        const currentScorers1=(d.scorers1||[]).map(x=>x.name+(Number(x.goals)>0?" - "+x.goals:"")).join("\n");
+        const currentScorers2=(d.scorers2||[]).map(x=>x.name+(Number(x.goals)>0?" - "+x.goals:"")).join("\n");
+        const entered=await openCompleteResultEditor({
+          team1,team2,score1:d.score1,score2:d.score2,
+          crest1:d.crest1||"",crest2:d.crest2||"",
+          scorers1:currentScorers1,scorers2:currentScorers2,
+          upcoming:!!d._upcoming
+        });
         if(!entered)return;
         edit.disabled=true;
         try{
-          await updateDoc(doc(db,"results",item.id),{
+          const changes={
+            crest1:entered.crest1,crest2:entered.crest2,
             scorers1:parseScorers(entered.scorers1),
             scorers2:parseScorers(entered.scorers2)
-          });
+          };
+          if(entered.score1!==""&&entered.score2!==""){
+            changes.score1=Number(entered.score1);
+            changes.score2=Number(entered.score2);
+          }
+          await updateDoc(doc(db,item.sourceCollection||"results",item.id),changes);
           await loadAll();
-          message("resultMessage","تم تحديث أسماء المسجلين فقط دون تغيير النتيجة.");
+          message("resultMessage","تم حفظ تعديلات المباراة بنجاح.");
         }catch(error){
-          alert("تعذر تحديث أسماء المسجلين: "+error.message);
+          alert("تعذر حفظ التعديلات: "+error.message);
           edit.disabled=false;
         }
       });
-      const crestEdit=document.createElement("button");
-      crestEdit.className="edit-btn";
-      crestEdit.textContent="تعديل الشعارين";
-      crestEdit.addEventListener("click",async()=>{
-        const chosen=await openCrestsEditor(d.team1||d.teamName||"الفريق الأول",d.team2||d.opponentName||"الفريق الثاني",d.crest1||"",d.crest2||"");
-        if(!chosen)return;
-        crestEdit.disabled=true;
-        try{
-          await updateDoc(doc(db,item.sourceCollection||"results",item.id),{crest1:chosen.crest1,crest2:chosen.crest2});
-          await loadAll();
-          message("resultMessage","تم تحديث شعاري الفريقين.");
-        }catch(error){alert("تعذر تحديث الشعارين: "+error.message);crestEdit.disabled=false;}
-      });
-      const timeEdit=document.createElement("button");
-      timeEdit.className="edit-btn";
-      timeEdit.textContent="تعديل الوقت";
-      timeEdit.addEventListener("click",async()=>{
-        timeEdit.disabled=true;
-        try{
-          const chosenTime=await openResultTimeEditor(d.time||"");
-          if(!chosenTime)return;
-          await updateDoc(doc(db,item.sourceCollection||"results",item.id),{time:chosenTime});
-          await loadAll();
-          message("resultMessage","تم تحديث وقت المباراة.");
-        }catch(error){
-          alert("تعذر تحديث وقت المباراة: "+error.message);
-          timeEdit.disabled=false;
-        }
-      });
-      if(!d._upcoming){actions.append(timeEdit);actions.append(edit);}
-      actions.append(crestEdit);
+      if(!d._upcoming){
+        const timeEdit=document.createElement("button");
+        timeEdit.type="button";timeEdit.className="edit-btn";timeEdit.textContent="تعديل الوقت";
+        timeEdit.addEventListener("click",async()=>{
+          timeEdit.disabled=true;
+          try{
+            const chosenTime=await openResultTimeEditor(d.time||"");
+            if(!chosenTime)return;
+            await updateDoc(doc(db,item.sourceCollection||"results",item.id),{time:chosenTime});
+            await loadAll();
+            message("resultMessage","تم تحديث وقت المباراة.");
+          }catch(error){alert("تعذر تحديث وقت المباراة: "+error.message);timeEdit.disabled=false;}
+        });
+        actions.append(timeEdit);
+      }
+      actions.append(edit);
     }
     const del=document.createElement("button");del.className="danger-btn";del.textContent=type==="users"?"حذف الملف":type==="news"?"🗑 حذف الخبر":"🗑 حذف";
     del.addEventListener("click",async()=>{
