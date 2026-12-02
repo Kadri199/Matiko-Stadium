@@ -360,10 +360,10 @@ function renderHomepageResults() {
       { names:["rangers","رينجرز"], url:"https://upload.wikimedia.org/wikipedia/en/4/43/Rangers_FC.svg" },
       { names:["galatasaray","غلطة سراي","جالاتاسراي"], url:"https://upload.wikimedia.org/wikipedia/commons/2/20/Galatasaray_Sports_Club_Logo.svg" },
       { names:["fenerbahce","فنربخشة"], url:"https://upload.wikimedia.org/wikipedia/en/3/39/Fenerbah%C3%A7e.svg" },
-      { names:["al ahly","al-ahly","الاهلي","الأهلي"], url:"https://upload.wikimedia.org/wikipedia/en/8/8e/Al_Ahly_SC_logo.png" },
-      { names:["zamalek","الزمالك"], url:"https://upload.wikimedia.org/wikipedia/en/6/6c/Zamalek_SC_logo.png" },
-      { names:["usm alger","اتحاد العاصمة","اتحاد الجزائر"], url:"https://assets.football-logos.cc/logos/algeria/256x256/usm-alger.4c9c7b23.png" },
-      { names:["js kabylie","شبيبة القبائل"], url:"https://assets.football-logos.cc/logos/algeria/256x256/js-kabylie.91d5e9b3.png" }
+      { names:["al ahly","al-ahly","الاهلي","الأهلي"], url:"https://commons.wikimedia.org/wiki/Special:FilePath/Al-Ahly_SC_Logo_1952.svg" },
+      { names:["zamalek","الزمالك"], url:"https://commons.wikimedia.org/wiki/Special:FilePath/Zamalek_SC_logo.png" },
+      { names:["usm alger","اتحاد العاصمة","اتحاد الجزائر"], url:"https://commons.wikimedia.org/wiki/Special:FilePath/USMAlger4Stars.png" },
+      { names:["js kabylie","شبيبة القبائل"], url:"https://commons.wikimedia.org/wiki/Special:FilePath/Logo_JS_Kabylie.svg" }
     ];
     const normalizeClubName = value => String(value || "").toLowerCase().normalize("NFKD")
       .replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/[أإآٱ]/g,"ا")
