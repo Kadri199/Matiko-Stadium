@@ -433,10 +433,11 @@ function renderHomepageResults() {
       crest.referrerPolicy = "no-referrer";
       return crest;
     };
-    // Approved bookings store names as teamName/opponentName;
-    // published results store them as team1/team2.
-    const displayTeam1 = item._upcoming ? item.teamName : item.team1;
-    const displayTeam2 = item._upcoming ? item.opponentName : item.team2;
+    // Resolve names from either booking records or published results.
+    // This also supports older records and manually entered admin team names.
+    const firstNonEmptyName = (...values) => values.map(value => String(value ?? "").trim()).find(Boolean) || "";
+    const displayTeam1 = firstNonEmptyName(item.teamName, item.team1, item.homeTeam, item.teamA, item.team);
+    const displayTeam2 = firstNonEmptyName(item.opponentName, item.team2, item.awayTeam, item.teamB, item.opponent);
     const team1 = makeTeam(displayTeam1, "home");
     const team2 = makeTeam(displayTeam2, "away");
     const homeScore = Number(item.score1);
