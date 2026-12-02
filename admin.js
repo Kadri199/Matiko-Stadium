@@ -669,6 +669,7 @@ async function loadBookings(){
         );
         await batch.commit();
         await loadBookings();
+        const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
       }catch(error){alert("تعذر حذف طلب الحجز أو إرسال الإشعار: "+error.message);bin.disabled=false;}
     });
     const content=document.createElement("div"),title=document.createElement("h3"),detail=document.createElement("p");
@@ -834,15 +835,20 @@ $("resultForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!ownerReady)return;
   try{
     const bookingId=new URLSearchParams(location.search).get("bookingId")||"";
-    const resultRef=await addDoc(collection(db,"results"),{
+    const resultRef=doc(collection(db,"results"));
+    const resultBatch=writeBatch(db);
+    resultBatch.set(resultRef,{
       date:$("matchDate").value,time:$("resultTime").value,team1:$("resultTeam1").value.trim(),score1:Number($("score1").value),
       team2:$("resultTeam2").value.trim(),score2:Number($("score2").value),
       crest1:$("resultCrest1").value,crest2:$("resultCrest2").value,
       scorers1:parseScorers($("scorers1").value),scorers2:parseScorers($("scorers2").value),
       bookingId,createdAt:serverTimestamp()
     });
-    if(bookingId)await updateDoc(doc(db,"bookings",bookingId),{status:"completed",completedAt:serverTimestamp(),resultId:resultRef.id});
-    e.target.reset();message("resultMessage","تم نشر النتيجة ونقل المباراة إلى النتائج السابقة.");await loadAll();
+    if(bookingId)resultBatch.update(doc(db,"bookings",bookingId),{status:"completed",completedAt:serverTimestamp(),resultId:resultRef.id});
+    await resultBatch.commit();
+    e.target.reset();message("resultMessage","تم نشر النتيجة ونقل المباراة إلى النتائج السابقة.");
+    if(bookingId)history.replaceState(null,"","admin.html?panel=results");
+    await loadAll();
   }catch(err){message("resultMessage",err.message,true);}
 });
 const CLOUDINARY_CLOUD_NAME = "vigpliv3";
