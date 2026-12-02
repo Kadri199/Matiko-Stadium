@@ -77,16 +77,7 @@
         </section>
         <section class="panel" id="panel-results">
           <div class="page-heading"><div><h1>نتائج المباريات</h1><p>أضف نتيجة المباراة وأسماء مسجلي الأهداف لكل فريق.</p></div></div>
-          <form id="resultForm" class="form-card">
-            <div class="form-grid"><label>تاريخ المباراة<input id="matchDate" type="date" required></label><label>وقت المباراة<select id="resultTime" required></select></label></div>
-            <div class="form-grid result-teams-grid">
-              <section class="result-team-editor"><label>اسم الفريق الأول<input id="resultTeam1" required placeholder="اكتب اسم الفريق الأول"></label><label><span id="score1Label">نتيجة الفريق الأول</span><input id="score1" type="number" min="0" required></label><label>شعار الفريق الأول<select id="resultCrest1"><option value="">اختيار تلقائي حسب اسم الفريق</option></select></label><img id="resultCrestPreview1" class="result-crest-preview hidden" alt="شعار الفريق الأول"></section>
-              <section class="result-team-editor"><label>اسم الفريق الثاني<input id="resultTeam2" required placeholder="اكتب اسم الفريق الثاني"></label><label><span id="score2Label">نتيجة الفريق الثاني</span><input id="score2" type="number" min="0" required></label><label>شعار الفريق الثاني<select id="resultCrest2"><option value="">اختيار تلقائي حسب اسم الفريق</option></select></label><img id="resultCrestPreview2" class="result-crest-preview hidden" alt="شعار الفريق الثاني"></section>
-            </div>
-            <small class="hint">اختر شعار كل فريق من القائمة الموجودة أسفل نتيجته، وستظهر معاينة الشعار مباشرة.</small>
-            <div class="form-grid"><label>مسجلو الفريق الأول (اسم اللاعب - عدد الأهداف، كل لاعب في سطر)<textarea id="scorers1" rows="4" placeholder="محمد - 2&#10;أمين - 1"></textarea></label><label>مسجلو الفريق الثاني (اسم اللاعب - عدد الأهداف، كل لاعب في سطر)<textarea id="scorers2" rows="4" placeholder="يوسف - 1"></textarea></label></div>
-            <button class="btn btn-primary">نشر النتيجة</button><p class="message" id="resultMessage"></p>
-          </form>
+
           <div id="resultsAdminList" class="records-list"></div>
         </section>
         <section class="panel" id="panel-news">
@@ -115,6 +106,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="admin.js?v=unified-match-editor-20261203"></script>
+  <script type="module" src="admin.js?v=results-list-only-20261203"></script>
 </body>
 </html>
