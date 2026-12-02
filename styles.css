@@ -35,6 +35,7 @@
 
 /* Real club crests and stable random fallback shields on broadcast scorecards. */
 .broadcast-crest-img{width:58px;height:58px;object-fit:contain;display:block;filter:drop-shadow(0 5px 8px #0005);background:#fff;border:2px solid #ffffff55;border-radius:14px;padding:5px}
+.broadcast-crest-bayern{width:66px;height:66px;object-fit:contain;padding:0;background:transparent;border:0;border-radius:50%;filter:drop-shadow(0 5px 9px #0008)}
 .broadcast-crest-random{font-size:27px;background:linear-gradient(145deg,#d7e8f1,#7294a8);color:#102b3d;border:2px solid #ffffff55}
 .broadcast-crest-random.crest-style-1{background:linear-gradient(145deg,#f2d58d,#b87931);color:#38210d}
 .broadcast-crest-random.crest-style-2{background:linear-gradient(145deg,#d9d4f5,#7770b7);color:#211d50}
@@ -42,7 +43,7 @@
 .broadcast-goal-count{font-size:10px;color:#d5f59a;white-space:nowrap}
 .broadcast-hattrick{font-size:9px;font-weight:900;color:#071b2b;background:#d5f59a;border-radius:20px;padding:1px 6px;white-space:nowrap}
 .broadcast-scorer{flex-wrap:wrap}
-@media(max-width:760px){.broadcast-crest-img{width:49px;height:49px;padding:4px}}
+@media(max-width:760px){.broadcast-crest-img{width:49px;height:49px;padding:4px}.broadcast-crest-bayern{width:56px;height:56px;padding:0}}
 
 /* National flags are displayed as real flags; unknown teams use one neutral football icon. */
 .broadcast-country-flag{width:66px;height:46px;object-fit:contain;padding:3px;border-radius:9px}
