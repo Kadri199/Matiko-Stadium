@@ -45,21 +45,61 @@ function watchAdminNotifications(){
     });
   },error=>console.error("Admin notifications listener failed:",error));
 }
-async function setupAdminPushNotifications(){
+let adminPushListenersReady=false;
+async function prepareAdminPushNotifications(){
+  if(!window.Capacitor?.isNativePlatform?.())return;
+  const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+  if(!PushNotifications)return;
+  if(!adminPushListenersReady){
+    await PushNotifications.addListener("registration",async token=>{
+      if(!token?.value)return;
+      try{
+        await setDoc(doc(db,"users",OWNER_UID,"deviceTokens",token.value),{
+          token:token.value,platform:"android",userUid:OWNER_UID,updatedAt:serverTimestamp()
+        },{merge:true});
+        const status=$("adminPushActivationMessage");
+        if(status)status.textContent="تم تسجيل هذا الهاتف لاستقبال إشعارات الإدارة.";
+      }catch(error){console.error("Could not save admin push token:",error);}
+    });
+    await PushNotifications.addListener("registrationError",error=>console.error("Admin push registration failed:",error));
+    adminPushListenersReady=true;
+  }
+}
+async function refreshAdminPushButton(){
+  const button=$("activateAdminNotifications"),status=$("adminPushActivationMessage");
+  if(!button)return;
+  if(!window.Capacitor?.isNativePlatform?.()){
+    button.classList.add("hidden");
+    if(status)status.textContent="لتفعيل الإشعارات، افتح تطبيق Matiko Stadium المثبّت على هاتفك.";
+    return;
+  }
   try{
     const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
     if(!PushNotifications)return;
-    await PushNotifications.addListener("registration",async token=>{
-      await setDoc(doc(db,"users",OWNER_UID,"deviceTokens",token.value),{
-        token:token.value,platform:"android",userUid:OWNER_UID,updatedAt:serverTimestamp()
-      },{merge:true});
-    });
-    await PushNotifications.addListener("registrationError",error=>console.error("Admin push registration failed:",error));
+    const permission=await PushNotifications.checkPermissions();
+    const active=permission.receive==="granted";
+    button.classList.toggle("hidden",active);
+    if(status)status.textContent=active?"إشعارات الإدارة مفعّلة على هذا الهاتف.":"فعّل الإشعارات لتصلك تنبيهات الإدارة.";
+  }catch(error){console.warn("Could not check admin notification permission:",error);}
+}
+async function activateAdminNotifications(){
+  const button=$("activateAdminNotifications"),status=$("adminPushActivationMessage");
+  if(button)button.disabled=true;
+  try{
+    await prepareAdminPushNotifications();
+    const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+    if(!PushNotifications)throw new Error("خدمة الإشعارات غير متاحة. حدّث تطبيق Matiko Stadium.");
     let permission=await PushNotifications.checkPermissions();
     if(permission.receive!=="granted")permission=await PushNotifications.requestPermissions();
-    if(permission.receive==="granted")await PushNotifications.register();
-  }catch(error){console.warn("Admin push setup unavailable:",error);}
+    if(permission.receive!=="granted")throw new Error("لم تسمح بتفعيل الإشعارات. فعّلها من إعدادات الهاتف ثم حاول مجدداً.");
+    await PushNotifications.register();
+    if(status)status.textContent="تم تفعيل إشعارات الإدارة على هذا الهاتف.";
+    if(button)button.classList.add("hidden");
+  }catch(error){if(status){status.textContent=error.message||"تعذر تفعيل الإشعارات.";status.style.color="#a34d43";}}
+  finally{if(button)button.disabled=false;await refreshAdminPushButton();}
 }
+$("activateAdminNotifications")?.addEventListener("click",activateAdminNotifications);
+
 function parseScorers(value) {
   return value.split("\n").map(line=>line.trim()).filter(Boolean).map(line=>{
     // Accept either "Player - 2" or just "Player"; never discard a name
@@ -933,7 +973,8 @@ onAuthStateChanged(auth,async user=>{
   watchAdminDirectMessages();
   $("createAdminGroupBtn")?.addEventListener("click",openAdminGroupCreator);
   watchAdminGroups();
-  setupAdminPushNotifications();
+  await prepareAdminPushNotifications();
+  await refreshAdminPushButton();
   await loadAll();
   const params=new URLSearchParams(location.search);
   if(params.get("bookingResult")==="1"){
