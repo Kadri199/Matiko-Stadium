@@ -437,23 +437,22 @@ function openAdminChallengeChat(challengeId, challengeTitle){
       const time=document.createElement("small");time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";time.style.cssText="display:block;color:#87948b;font-size:10px;margin-top:4px";bubble.append(who,body,time);messages.append(bubble);
     });messages.scrollTop=messages.scrollHeight;
   },error=>{messages.innerHTML="";const msg=document.createElement("p");msg.textContent="تعذر تحميل المحادثة: "+error.message;messages.append(msg);});
-  form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const messagesRef=collection(db,"challenges",challengeId,"messages");const previous=await getDocs(messagesRef);await addDoc(messagesRef,{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});if(previous.empty){const challengeSnap=await getDoc(doc(db,"challenges",challengeId));if(challengeSnap.exists()){const challenge=challengeSnap.data();await createFirstChatPushNotifications("challenge",challengeId,OWNER_UID,"إدارة الملعب",[challenge.teamUid,challenge.acceptedByUid],value);}}input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
+  form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const challengeSnap=await getDoc(doc(db,"challenges",challengeId));const challenge=challengeSnap.exists()?challengeSnap.data():{};await addDoc(collection(db,"challenges",challengeId,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("challenge",challengeId,OWNER_UID,"إدارة الملعب",[challenge.teamUid,challenge.acceptedByUid],value);input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
 }
 async function createFirstChatPushNotifications(chatType,chatId,senderUid,senderName,recipients,preview){
-  const chatKey=String(chatId).replace(/[^a-zA-Z0-9_-]/g,"_");
   const uniqueRecipients=[...new Set(recipients)].filter(uid=>uid&&uid!==senderUid);
-  await Promise.all(uniqueRecipients.map(uid=>setDoc(doc(db,"notifications",`chat_${chatType}_${chatKey}_${uid}`),{
+  await Promise.all(uniqueRecipients.map(uid=>addDoc(collection(db,"notifications"),{
     userUid:uid,
     title:"رسالة جديدة من "+(senderName||"مشارك"),
     body:String(preview||"لديك رسالة جديدة").slice(0,140),
-    type:"chat_first_message",
+    type:"chat_message",
     bookingId:"",
     chatType,
     chatId:String(chatId),
     senderUid,
     read:false,
     createdAt:serverTimestamp()
-  },{merge:true})));
+  })));
 }
 
 function openAdminDirectChat(teamUid,teamName){
@@ -468,11 +467,10 @@ function openAdminDirectChat(teamUid,teamName){
   const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.placeholder="اكتب رد الإدارة...";input.required=true;input.style.cssText="flex:1;min-width:0;resize:vertical;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px/1.7 Cairo,sans-serif";
   const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.style.cssText="border:0;border-radius:10px;padding:10px 16px;background:#116149;color:#fff;font:800 13px Cairo,sans-serif";form.append(input,send);
   panel.append(head,subtitle,messages,form);overlay.append(panel);document.body.append(overlay);
-  let unsubscribe=null,closed=false,conversationHasMessages=null;
+  let unsubscribe=null,closed=false;
   const finish=()=>{if(closed)return;closed=true;unsubscribe?.();document.removeEventListener("keydown",onKey);overlay.remove();};
   const onKey=e=>{if(e.key==="Escape")finish();};close.addEventListener("click",finish);overlay.addEventListener("click",e=>{if(e.target===overlay)finish();});document.addEventListener("keydown",onKey);
   unsubscribe=onSnapshot(collection(db,"adminConversations",teamUid,"messages"),snap=>{
-    conversationHasMessages=!snap.empty;
     const docs=snap.docs.sort((a,b)=>(a.data().createdAt?.seconds||0)-(b.data().createdAt?.seconds||0));messages.innerHTML="";
     if(!docs.length){const empty=document.createElement("p");empty.textContent="لا توجد رسائل بعد. يمكنك بدء المحادثة.";empty.style.cssText="text-align:center;color:#718078;font-size:13px;margin:auto";messages.append(empty);}
     docs.forEach(item=>{const d=item.data(),bubble=document.createElement("article");bubble.style.cssText="max-width:88%;align-self:"+(d.senderUid===OWNER_UID?"flex-start":"flex-end")+";background:"+(d.senderUid===OWNER_UID?"#e2f3e9":"#fff")+";border:1px solid #dce8df;border-radius:12px;padding:8px 11px";
@@ -485,16 +483,12 @@ function openAdminDirectChat(teamUid,teamName){
     e.preventDefault();const value=input.value.trim();if(!value)return;
     send.disabled=true;
     try{
-      const isFirstMessage=conversationHasMessages===false;
       await addDoc(collection(db,"adminConversations",teamUid,"messages"),{
         senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()
       });
-      conversationHasMessages=true;
+      try{await createFirstChatPushNotifications("adminDirect",teamUid,OWNER_UID,"إدارة الملعب",[teamUid],value);}
+      catch(pushError){console.warn("Message sent, but chat push notification failed:",pushError);}
       input.value="";
-      if(isFirstMessage){
-        try{await createFirstChatPushNotifications("adminDirect",teamUid,OWNER_UID,"إدارة الملعب",[teamUid],value);}
-        catch(pushError){console.warn("Message sent, but first-chat push notification failed:",pushError);}
-      }
     }catch(error){alert("تعذر إرسال الرسالة: "+error.message);}
     finally{send.disabled=false;input.focus();}
   });
@@ -571,7 +565,7 @@ function openAdminGroupChat(id,people){
  const form=document.createElement("form");form.style.cssText="display:flex;gap:8px";const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.required=true;input.placeholder="اكتب رسالة للمجموعة";input.style.cssText="flex:1;min-width:0;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px Cairo";const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.className="btn btn-primary";form.append(input,send);panel.append(head,box,form);overlay.append(panel);document.body.append(overlay);
  let stop=null,closed=false;const finish=()=>{if(closed)return;closed=true;stop?.();document.removeEventListener("keydown",key);overlay.remove();};const key=e=>{if(e.key==="Escape")finish();};document.addEventListener("keydown",key);close.onclick=finish;overlay.onclick=e=>{if(e.target===overlay)finish();};
  stop=onSnapshot(collection(db,"adminGroupConversations",id,"messages"),snap=>{box.innerHTML="";snap.docs.sort((x,y)=>(x.data().createdAt?.seconds||0)-(y.data().createdAt?.seconds||0)).forEach(item=>{const d=item.data(),b=document.createElement("article");b.style.cssText="align-self:"+(d.senderUid===OWNER_UID?"flex-start":"flex-end")+";max-width:90%;background:"+(d.senderUid===OWNER_UID?"#e2f3e9":"#fff")+";border:1px solid #dce8df;border-radius:12px;padding:8px";const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");who.textContent=d.senderName||"مشارك";body.textContent=d.text||"";body.style.whiteSpace="pre-wrap";time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";b.append(who,body,time);box.append(b);});box.scrollTop=box.scrollHeight;},e=>box.textContent="تعذر تحميل المحادثة: "+e.message);
- form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const messagesRef=collection(db,"adminGroupConversations",id,"messages");const previous=await getDocs(messagesRef);await addDoc(messagesRef,{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});if(previous.empty)await createFirstChatPushNotifications("adminGroup",id,OWNER_UID,"إدارة الملعب",people.map(person=>person.uid),value);input.value="";}catch(err){alert(err.message);}finally{send.disabled=false;}};
+ form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await addDoc(collection(db,"adminGroupConversations",id,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("adminGroup",id,OWNER_UID,"إدارة الملعب",people.map(person=>person.uid),value);input.value="";}catch(err){alert(err.message);}finally{send.disabled=false;}};
 }
 
 let adminChallengesUnsubscribe=null;
