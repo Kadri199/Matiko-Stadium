@@ -253,7 +253,7 @@ function setupAdminBookingCrests(){
     if(!select)return;
     const previous=select.value;
     fillCrestSelect(select,previous);
-    select.addEventListener("change",()=>updateAdminBookingCrestPreview(index));
+    if(select.dataset.previewBound!=="1"){select.addEventListener("change",()=>updateAdminBookingCrestPreview(index));select.dataset.previewBound="1";}
     updateAdminBookingCrestPreview(index);
   });
 }
