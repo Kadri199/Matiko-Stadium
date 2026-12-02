@@ -49,6 +49,9 @@ async function prepareTeamPushNotifications(){
     });
     teamPushListenersReady=true;
   }
+  // If permission was granted earlier, silently refresh this account's device-token registration.
+  const existingPermission=await PushNotifications.checkPermissions();
+  if(existingPermission.receive==="granted")await PushNotifications.register();
 }
 async function refreshTeamPushButton(){
   const button=$("activateTeamNotifications");
