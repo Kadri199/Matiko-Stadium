@@ -241,11 +241,28 @@ function fillAdminTeamSelect(select,placeholder){
   names.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);});
   if(names.includes(previous)||previous==="__other__")select.value=previous;
 }
+function updateAdminBookingCrestPreview(index){
+  const select=$("adminBookCrest"+index),preview=$("adminBookCrestPreview"+index);
+  if(!select||!preview)return;
+  if(select.value){preview.src=select.value;preview.style.display="block";}
+  else{preview.removeAttribute("src");preview.style.display="none";}
+}
+function setupAdminBookingCrests(){
+  [1,2].forEach(index=>{
+    const select=$("adminBookCrest"+index);
+    if(!select)return;
+    const previous=select.value;
+    fillCrestSelect(select,previous);
+    select.addEventListener("change",()=>updateAdminBookingCrestPreview(index));
+    updateAdminBookingCrestPreview(index);
+  });
+}
 function setupAdminTeamSelects(){
   fillAdminTeamSelect($("adminBookTeam1"),"اختر الفريق الأول");
   fillAdminTeamSelect($("adminBookTeam2"),"اختر الفريق الثاني");
   updateOtherTeamInput("adminBookTeam1","adminBookTeam1Other");
   updateOtherTeamInput("adminBookTeam2","adminBookTeam2Other");
+  setupAdminBookingCrests();
 }
 function updateOtherTeamInput(selectId,inputId){
   const select=$(selectId),input=$(inputId);
@@ -902,8 +919,8 @@ $("adminBookingForm").addEventListener("submit",async e=>{
  try{
   const all=await getDocs(collection(db,"bookings"));
   if(all.docs.some(d=>normalizeBookingValue(d.data().day)===normalizeBookingValue(day)&&normalizeBookingValue(d.data().time)===normalizeBookingValue(time)&&d.data().status==="approved"))throw new Error("هذا الموعد محجوز بالفعل.");
-  await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,day,time,note:"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
-  e.target.reset();setupAdminTeamSelects();message("adminBookingMessage","تم حجز الموعد بنجاح، وسيظهر مباشرة في نتائج المباريات بالصفحة الرئيسية.");await loadBookings();const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
+  await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,crest1,crest2,day,time,note:"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
+  e.target.reset();setupAdminTeamSelects();[1,2].forEach(updateAdminBookingCrestPreview);message("adminBookingMessage","تم حجز الموعد بنجاح، وسيظهر مباشرة في نتائج المباريات بالصفحة الرئيسية.");await loadBookings();const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
  }catch(err){message("adminBookingMessage",err.message,true);}
 });
 $("scheduleForm").addEventListener("submit",async e=>{
