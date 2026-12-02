@@ -22,25 +22,26 @@ function watchAdminNotifications(){
     const host=$("adminNotificationsList");
     if(!host)return;
     const items=snapshot.docs
-      .filter(item=>item.data().userUid===OWNER_UID)
+      .filter(item=>item.data().userUid===OWNER_UID&&item.data().read!==true)
       .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
-    const unread=items.filter(item=>item.data().read!==true).length;
     const count=$("adminNotificationCount");
-    if(count)count.textContent=unread+" غير مقروء";
+    if(count)count.textContent=items.length+" غير مقروء";
     host.innerHTML="";
     if(!items.length){host.innerHTML='<div class="empty-state">لا توجد إشعارات جديدة حالياً.</div>';return;}
     items.slice(0,40).forEach(item=>{
       const d=item.data(),card=document.createElement("article");
-      card.className="admin-notification"+(d.read===true?" is-read":"");
+      card.className="admin-notification";
       const content=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("p"),date=document.createElement("small");
       title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"";
       date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
       content.append(title,body,date);card.append(content);
-      if(d.read!==true){
-        const mark=document.createElement("button");mark.type="button";mark.className="btn btn-ghost";mark.textContent="تمت القراءة";
-        mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true});}catch(error){mark.disabled=false;console.error("Mark admin notification read failed:",error);}});
-        card.append(mark);
-      }
+      const mark=document.createElement("button");mark.type="button";mark.className="btn btn-ghost";mark.textContent="تم القراءة";
+      mark.addEventListener("click",async()=>{
+        mark.disabled=true;
+        try{await updateDoc(doc(db,"notifications",item.id),{read:true});}
+        catch(error){mark.disabled=false;console.error("Mark admin notification read failed:",error);}
+      });
+      card.append(mark);
       host.append(card);
     });
   },error=>console.error("Admin notifications listener failed:",error));
