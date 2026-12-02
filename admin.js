@@ -24,7 +24,7 @@ async function markAllAdminNotificationsRead(){
     const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()));
     for(let i=0;i<unread.length;i+=450){
       const batch=writeBatch(db);
-      unread.slice(i,i+450).forEach(item=>batch.update(item.ref,{read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()}));
+      unread.slice(i,i+450).forEach(item=>batch.update(item.ref,{read:true}));
       await batch.commit();
     }
     if(button)button.textContent="تمت قراءة الكل";
@@ -74,7 +74,7 @@ function watchAdminNotifications(){
       const mark=document.createElement("button");mark.type="button";mark.className="btn btn-ghost";mark.textContent="تم القراءة";
       mark.addEventListener("click",async()=>{
         mark.disabled=true;
-        try{await updateDoc(doc(db,"notifications",item.id),{read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()});}
+        try{await updateDoc(doc(db,"notifications",item.id),{read:true});}
         catch(error){mark.disabled=false;console.error("Mark admin notification read failed:",error);}
       });
       card.append(mark);
