@@ -272,3 +272,9 @@
 @media(max-width:480px){.app-update-banner{gap:8px;padding:9px 11px}.app-update-copy strong{font-size:12px}.app-update-copy span{font-size:9px}.app-update-button{min-height:36px;padding:6px 11px;font-size:10px}}
 
 .broadcast-upcoming-score strong{font-size:clamp(17px,2.6vw,24px);letter-spacing:0}.broadcast-upcoming-note{text-align:center;margin:0 18px 18px;padding:9px 12px;border:1px solid #d5f59a35;border-radius:12px;background:#d5f59a10;color:#d5f59a;font-size:11px;font-weight:800}
+
+/* LIVE indicator appears only on approved upcoming matches. */
+.broadcast-status.broadcast-live{display:inline-flex;align-items:center;gap:7px;background:#4b1018;border-color:#ff536455;color:#fff;font-size:11px;letter-spacing:1.2px;font-weight:900;direction:ltr}
+.broadcast-live-dot{display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#ff334f;box-shadow:0 0 0 0 #ff334f80;animation:broadcast-live-pulse 1.25s ease-out infinite}
+@keyframes broadcast-live-pulse{0%{box-shadow:0 0 0 0 #ff334f99;opacity:1}70%{box-shadow:0 0 0 7px #ff334f00;opacity:.72}100%{box-shadow:0 0 0 0 #ff334f00;opacity:1}}
+@media(prefers-reduced-motion:reduce){.broadcast-live-dot{animation:none}}
