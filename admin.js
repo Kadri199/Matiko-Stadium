@@ -673,7 +673,7 @@ async function loadBookings(){
     });
     const content=document.createElement("div"),title=document.createElement("h3"),detail=document.createElement("p");
     title.textContent=(d.teamName||"فريق")+" × "+(d.opponentName||"فريق منافس");
-    const statusText=d.status==="approved"?"تمت الموافقة":d.status==="rejected"?"مرفوض":"قيد الانتظار";
+    const statusText=d.status==="approved"?"تمت الموافقة":d.status==="completed"?"اكتملت المباراة":d.status==="rejected"?"مرفوض":"قيد الانتظار";
     detail.textContent="اليوم: "+d.day+" | الساعة: "+d.time+" | الحالة: "+statusText+(d.note?" | ملاحظة: "+d.note:"")+" | البريد: "+(d.teamEmail||"");
     content.append(title,detail);card.append(content);
     const actions=document.createElement("div");actions.className="record-actions";
@@ -681,9 +681,11 @@ async function loadBookings(){
     // Owner can approve any request, or disapprove it to release the slot back to green.
     const actionOptions = d.status === "approved"
       ? [["rejected","إلغاء الموافقة (إعادة إلى الأخضر)"]]
-      : d.status === "rejected"
-        ? [["approved","موافقة (تحويل إلى الأحمر)"]]
-        : [["approved","موافقة (تحويل إلى الأحمر)"],["rejected","عدم الموافقة (إبقاء الموعد أخضر)"]];
+      : d.status === "completed"
+        ? []
+        : d.status === "rejected"
+          ? [["approved","موافقة (تحويل إلى الأحمر)"]]
+          : [["approved","موافقة (تحويل إلى الأحمر)"],["rejected","عدم الموافقة (إبقاء الموعد أخضر)"]];
     for(const [status,label] of actionOptions){
       const btn=document.createElement("button");
       btn.className=status==="approved"?"btn btn-primary":"danger-btn";
