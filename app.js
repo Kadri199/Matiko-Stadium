@@ -291,7 +291,17 @@ function renderHomepageResults() {
     brand.textContent = "MATIKO SPORTS";
     const status = document.createElement("span");
     status.className = "broadcast-status";
-    status.textContent = item._upcoming ? "مباراة مؤكدة" : "نهاية المباراة";
+    if (item._upcoming) {
+      status.classList.add("broadcast-live");
+      const liveDot = document.createElement("i");
+      liveDot.className = "broadcast-live-dot";
+      liveDot.setAttribute("aria-hidden", "true");
+      const liveLabel = document.createElement("span");
+      liveLabel.textContent = "LIVE";
+      status.append(liveDot, liveLabel);
+    } else {
+      status.textContent = "نهاية المباراة";
+    }
     top.append(brand, status);
 
     const date = document.createElement("div");
