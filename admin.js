@@ -221,12 +221,14 @@ let adminDirectorySyncPromise=null;
 let teamDirectoryUnsubscribe=null;
 function watchPublicTeamDirectory(){
   if(teamDirectoryUnsubscribe)return;
-  // Use the names-only public directory instead of downloading private profiles.
+  // This lightweight public directory is enough for team selectors and counts.
   teamDirectoryUnsubscribe=onSnapshot(collection(db,"teamDirectory"),snapshot=>{
     adminTeamProfiles=snapshot.docs
       .filter(d=>String(d.data().fullName||"").trim())
       .map(d=>({uid:d.id,fullName:String(d.data().fullName).trim()}));
     setupAdminTeamSelects();
+    const count=$("userCount");
+    if(count&&!adminUsersCache.length)count.textContent=String(adminTeamProfiles.length);
   },error=>console.error("Could not watch registered team directory:",error));
 }
 function sortedTeamNames(){return [...new Set(adminTeamProfiles.map(x=>String(x.fullName||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));}
@@ -537,6 +539,9 @@ function renderRecords(target, docs, type) {
           await deleteDoc(doc(db,type,item.id));
         }
         await loadAll();
+        if(type==="users"){
+          await syncPublicTeamDirectory();
+        }
       }
       catch(e){alert("تعذر الحذف: "+e.message);}
     });
@@ -865,15 +870,15 @@ async function loadBookings(){
 async function loadAll(){
   if(!ownerReady)return;
   try{
-    await syncPublicTeamDirectory();
+    // Do not scan every private user profile during every admin-page load.
+    // Team names are supplied by the much smaller public teamDirectory.
     watchPublicTeamDirectory();
     watchAdminChallenges();
-    const users=await syncPublicTeamDirectory();
     const [results,news]=await Promise.all([
       loadCollection("results","resultsAdminList","results"),
       loadCollection("news","newsAdminList","news")
     ]);
-    $("userCount").textContent=users;$("resultCount").textContent=results;$("newsCount").textContent=news;
+    $("resultCount").textContent=results;$("newsCount").textContent=news;
     await loadBookings();
     const sched=await getDoc(doc(db,"settings","schedule"));
     if(sched.exists()){
@@ -902,6 +907,16 @@ async function loadAll(){
 function activateAdminPanel(name){
   document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x.dataset.panel===name));
   document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id==="panel-"+name));
+  // Private user profiles are loaded only when the owner opens this panel.
+  if(name==="users"){
+    const host=$("usersAdminList");
+    if(host&&!adminDirectorySyncPromise){
+      host.innerHTML='<div class="empty-state">جارٍ تحميل حسابات الفرق...</div>';
+      syncPublicTeamDirectory().catch(error=>{
+        host.innerHTML='<div class="empty-state">تعذر تحميل حسابات الفرق: '+error.message+'</div>';
+      });
+    }
+  }
 }
 document.querySelectorAll(".nav-item").forEach(btn=>btn.addEventListener("click",()=>activateAdminPanel(btn.dataset.panel)));
 $("logoutBtn").addEventListener("click",async()=>{await signOut(auth);location.href="index.html";});
