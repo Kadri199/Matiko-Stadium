@@ -380,7 +380,7 @@ function renderRecords(target, docs, type) {
       crestEdit.className="edit-btn";
       crestEdit.textContent="تعديل الشعارين";
       crestEdit.addEventListener("click",async()=>{
-        const chosen=await openCrestsEditor(d.team1||"الفريق الأول",d.team2||"الفريق الثاني",d.crest1||"",d.crest2||"");
+        const chosen=await openCrestsEditor(d.team1||d.teamName||"الفريق الأول",d.team2||d.opponentName||"الفريق الثاني",d.crest1||"",d.crest2||"");
         if(!chosen)return;
         crestEdit.disabled=true;
         try{
