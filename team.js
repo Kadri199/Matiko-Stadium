@@ -147,12 +147,34 @@ function watchTeamAdminMessages(){
     host.innerHTML="";
     if(!docs.length){host.innerHTML='<div class="empty">لا توجد رسائل بعد. يمكنك إرسال أول رسالة إلى إدارة الملعب.</div>';return;}
     docs.forEach(item=>{
-      const d=item.data(),bubble=document.createElement("article");
-      bubble.className="team-admin-message"+(d.senderUid===currentUser.uid?" from-team":" from-admin");
+      const d=item.data(),isAdminMessage=d.senderUid!==currentUser.uid;
+      const bubble=document.createElement("article");
+      bubble.className="team-admin-message"+(isAdminMessage?" from-admin":" from-team");
       const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");
-      who.textContent=d.senderName||"إدارة الملعب";body.textContent=d.text||"";
+      who.textContent=d.senderName||(isAdminMessage?"إدارة الملعب":"فريقك");
+      body.textContent=d.text||"";
+      body.style.whiteSpace="pre-wrap";
       time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
-      bubble.append(who,body,time);host.append(bubble);
+      if(isAdminMessage){
+        const toggle=document.createElement("button");
+        toggle.type="button";
+        toggle.className="team-admin-message-toggle";
+        toggle.textContent="📩 رسالة من الإدارة — اضغط لفتحها";
+        toggle.setAttribute("aria-expanded","false");
+        body.hidden=true;
+        time.hidden=true;
+        toggle.addEventListener("click",()=>{
+          const opening=body.hidden;
+          body.hidden=!opening;
+          time.hidden=!opening;
+          toggle.textContent=opening?"✉️ إخفاء رسالة الإدارة":"📩 رسالة من الإدارة — اضغط لفتحها";
+          toggle.setAttribute("aria-expanded",String(opening));
+        });
+        bubble.append(toggle,body,time);
+      }else{
+        bubble.append(who,body,time);
+      }
+      host.append(bubble);
     });
     host.scrollTop=host.scrollHeight;
     // Show a prominent banner whenever the latest message is from the stadium admin.
