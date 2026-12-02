@@ -948,51 +948,6 @@ $("scheduleForm").addEventListener("submit",async e=>{
     message("scheduleMessage","تم حفظ جدول المواعيد.");
   }catch(err){message("scheduleMessage",err.message,true);}
 });
-fillCrestSelect($("resultCrest1"));
-fillCrestSelect($("resultCrest2"));
-function updateResultTeamLabels(){
-  const team1=$("resultTeam1").value.trim()||"الفريق الأول";
-  const team2=$("resultTeam2").value.trim()||"الفريق الثاني";
-  $("score1Label").textContent="نتيجة "+team1;
-  $("score2Label").textContent="نتيجة "+team2;
-}
-function updateResultCrestPreview(teamNumber){
-  const select=$("resultCrest"+teamNumber);
-  const preview=$("resultCrestPreview"+teamNumber);
-  if(!select||!preview)return;
-  if(select.value){
-    preview.src=select.value;
-    preview.classList.remove("hidden");
-  }else{
-    preview.removeAttribute("src");
-    preview.classList.add("hidden");
-  }
-}
-["resultTeam1","resultTeam2"].forEach(id=>$(id).addEventListener("input",updateResultTeamLabels));
-[1,2].forEach(number=>$("resultCrest"+number).addEventListener("change",()=>updateResultCrestPreview(number)));
-updateResultTeamLabels();
-$("resultForm").addEventListener("submit",async e=>{
-  e.preventDefault();if(!ownerReady)return;
-  try{
-    const bookingId=new URLSearchParams(location.search).get("bookingId")||"";
-    let bookingCrests={};
-    if(bookingId){const bookingSnap=await getDoc(doc(db,"bookings",bookingId));if(bookingSnap.exists())bookingCrests=bookingSnap.data();}
-    const resultRef=doc(collection(db,"results"));
-    const resultBatch=writeBatch(db);
-    resultBatch.set(resultRef,{
-      date:$("matchDate").value,time:$("resultTime").value,team1:$("resultTeam1").value.trim(),score1:Number($("score1").value),
-      team2:$("resultTeam2").value.trim(),score2:Number($("score2").value),
-      crest1:$("resultCrest1").value||bookingCrests.crest1||"",crest2:$("resultCrest2").value||bookingCrests.crest2||"",
-      scorers1:parseScorers($("scorers1").value),scorers2:parseScorers($("scorers2").value),
-      bookingId,createdAt:serverTimestamp()
-    });
-    if(bookingId)resultBatch.update(doc(db,"bookings",bookingId),{status:"completed",completedAt:serverTimestamp(),resultId:resultRef.id});
-    await resultBatch.commit();
-    e.target.reset();message("resultMessage","تم نشر النتيجة ونقل المباراة إلى النتائج السابقة.");
-    if(bookingId)history.replaceState(null,"","admin.html?panel=results");
-    await loadAll();
-  }catch(err){message("resultMessage",err.message,true);}
-});
 const CLOUDINARY_CLOUD_NAME = "vigpliv3";
 const CLOUDINARY_UPLOAD_PRESET = "Kadri1992";
 let selectedNewsImage = null;
@@ -1177,27 +1132,5 @@ onAuthStateChanged(auth,async user=>{
   await refreshAdminPushButton();
   await loadAll();
   const params=new URLSearchParams(location.search);
-  if(params.get("bookingResult")==="1"){
-    const team1=params.get("team1")||"";
-    const team2=params.get("team2")||"";
-    const day=params.get("day")||"";
-    const time=params.get("time")||"";
-    const weekdays=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-    const weekdayIndex=weekdays.indexOf(day);
-    if(weekdayIndex>=0){
-      const date=new Date();
-      date.setDate(date.getDate()+((weekdayIndex-date.getDay()+7)%7));
-      $("matchDate").value=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-    }
-    $("resultTeam1").value=team1;
-    $("resultTeam2").value=team2;
-    $("resultTeam1").readOnly=true;
-    $("resultTeam2").readOnly=true;
-    updateResultTeamLabels();
-    ["matchDate","resultTime","resultTeam1","resultTeam2","resultCrest1","resultCrest2"].forEach(id=>$ (id).closest("label")?.classList.add("hidden"));
-    const currentTimes=Array.from($("resultTime").options).map(option=>option.value);
-    setResultTimeOptions(time?[...currentTimes,time]:currentTimes,time);
-    activateAdminPanel("results");
-    $("score1").focus();
-  }else if(params.get("panel")==="results")activateAdminPanel("results");
+  if(params.get("bookingResult")==="1"||params.get("panel")==="results")activateAdminPanel("results");
 });
