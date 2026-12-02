@@ -117,7 +117,7 @@ function watchTeamNotifications(){
       date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
       content.append(title,body,date);card.append(content);
       const mark=document.createElement("button");mark.type="button";mark.className="btn btn-outline notification-read-btn";mark.textContent="تمت القراءة";
-      mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()});}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});
+      mark.addEventListener("click",async()=>{mark.disabled=true;try{await updateDoc(doc(db,"notifications",item.id),{read:true});}catch(error){mark.disabled=false;showMessage("pageMessage","تعذر تحديث الإشعار: "+error.message,true);}});
       card.append(mark);host.append(card);
     });
   },error=>showMessage("pageMessage","تعذر تحميل الإشعارات: "+error.message,true));
