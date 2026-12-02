@@ -442,7 +442,7 @@ function renderHomepageResults() {
       if (winnerCrest) winnerCrest.classList.add("broadcast-winner-crest");
     }
     const score = document.createElement("div");
-    score.className = "broadcast-score";
+    score.className = "broadcast-score" + (item._upcoming ? " broadcast-upcoming-score" : "");
     const numbers = document.createElement("strong");
     numbers.textContent = item._upcoming ? "—  VS  —" : String(item.score1 ?? "—") + " : " + String(item.score2 ?? "—");
     const fullTime = document.createElement("span");
