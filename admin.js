@@ -83,11 +83,13 @@ async function refreshAdminPushButton(){
     const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
     if(!PushNotifications)return;
     const permission=await PushNotifications.checkPermissions();
-    const active=permission.receive==="granted"&&adminPushTokenRegistered;
-    button.classList.toggle("hidden",active);
-    button.textContent=permission.receive==="granted"?"🔄 إصلاح تسجيل الإشعارات":"🔔 تفعيل إشعارات الإدارة";
-    if(status&&!active&&permission.receive==="granted")status.textContent="الإذن مفعّل لكن لم نؤكد تسجيل هاتف الإدارة. اضغط لإعادة التسجيل.";
-    else if(status&&!active)status.textContent="فعّل الإشعارات لتصلك تنبيهات الإدارة.";
+    // Keep this control visible on every device so the admin can register
+    // additional phones. The FCM token is the document ID, so re-registering
+    // this same device updates its existing record instead of creating duplicates.
+    button.classList.remove("hidden");
+    button.textContent=permission.receive==="granted"?"🔄 تسجيل هذا الجهاز / تحديثه":"🔔 تفعيل إشعارات الإدارة";
+    if(status&&permission.receive==="granted"&&!adminPushTokenRegistered)status.textContent="الإذن مفعّل لكن تسجيل هذا الجهاز غير مؤكد. اضغط لإعادة التسجيل.";
+    else if(status&&permission.receive!=="granted")status.textContent="فعّل الإشعارات على هذا الجهاز لتصلك تنبيهات الإدارة.";
   }catch(error){console.warn("Could not check admin notification permission:",error);}
 }
 async function activateAdminNotifications(){
