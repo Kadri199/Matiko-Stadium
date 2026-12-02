@@ -23,50 +23,69 @@ function showMessage(id, value, error=false) {
 
 let activePushUid=null;
 let teamPushListenersReady=false;
-async function setupTeamPushNotifications(){
-  // Re-register the same phone for whichever team account is currently signed in.
+async function prepareTeamPushNotifications(){
   if(!window.Capacitor?.isNativePlatform?.()||!currentUser?.uid)return;
   activePushUid=currentUser.uid;
-  try{
-    const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
-    if(!PushNotifications)throw new Error("Push Notifications plugin is not available in this app build.");
-    if(!teamPushListenersReady){
-      await PushNotifications.addListener("registration",async token=>{
-        // Read the active account when this registration event arrives. This lets
-        // one Android device register its token under multiple team accounts.
-        const uid=activePushUid;
-        if(!uid||!token?.value)return;
-        try{
-          await setDoc(doc(db,"users",uid,"deviceTokens",token.value),{
-            token:token.value,
-            platform:"android",
-            userUid:uid,
-            updatedAt:serverTimestamp()
-          },{merge:true});
-          console.info("Matiko Stadium push token registered for account:",uid);
-        }catch(error){console.error("Could not save push token:",error);}
-      });
-      await PushNotifications.addListener("registrationError",error=>{
-        console.error("Matiko Stadium push registration failed:",error);
-      });
-      await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
-        const target=action.notification?.data?.url;
-        if(typeof target==="string"&&target.startsWith("/"))location.href=target;
-      });
-      teamPushListenersReady=true;
-    }
-    let permission=await PushNotifications.checkPermissions();
-    if(permission.receive==="prompt"||permission.receive==="prompt-with-rationale"){
-      permission=await PushNotifications.requestPermissions();
-    }
-    if(permission.receive==="granted"){
-      // Called after every successful team login, not just the first app install.
-      await PushNotifications.register();
-    }
-  }catch(error){
-    console.error("Matiko Stadium push setup failed:",error);
+  const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+  if(!PushNotifications)return;
+  if(!teamPushListenersReady){
+    await PushNotifications.addListener("registration",async token=>{
+      const uid=activePushUid;
+      if(!uid||!token?.value)return;
+      try{
+        await setDoc(doc(db,"users",uid,"deviceTokens",token.value),{
+          token:token.value,platform:"android",userUid:uid,updatedAt:serverTimestamp()
+        },{merge:true});
+        console.info("Matiko Stadium push token registered for account:",uid);
+      }catch(error){console.error("Could not save push token:",error);showMessage("pushActivationMessage","تعذر حفظ رمز الإشعارات. حاول مرة أخرى.",true);}
+    });
+    await PushNotifications.addListener("registrationError",error=>{
+      console.error("Matiko Stadium push registration failed:",error);
+      showMessage("pushActivationMessage","فشل تفعيل الإشعارات: "+(error?.message||"خطأ غير معروف"),true);
+    });
+    await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
+      const target=action.notification?.data?.url;
+      if(typeof target==="string"&&target.startsWith("/"))location.href=target;
+    });
+    teamPushListenersReady=true;
   }
 }
+async function refreshTeamPushButton(){
+  const button=$("activateTeamNotifications");
+  const note=$("pushActivationMessage");
+  if(!button)return;
+  if(!window.Capacitor?.isNativePlatform?.()){
+    button.classList.add("hidden");
+    if(note)note.textContent="لتفعيل الإشعارات، افتح تطبيق Matiko Stadium المثبّت على هاتفك.";
+    return;
+  }
+  try{
+    const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+    if(!PushNotifications)return;
+    const permission=await PushNotifications.checkPermissions();
+    const active=permission.receive==="granted";
+    button.classList.toggle("hidden",active);
+    if(note)note.textContent=active?"الإشعارات مفعّلة على هذا الهاتف.": "فعّل الإشعارات لتصلك تنبيهات الملعب.";
+  }catch(error){console.warn("Could not check team notification permission:",error);}
+}
+async function activateTeamNotifications(){
+  const button=$("activateTeamNotifications");
+  if(!currentUser?.uid)return;
+  button.disabled=true;
+  try{
+    await prepareTeamPushNotifications();
+    const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
+    if(!PushNotifications)throw new Error("خدمة الإشعارات غير متاحة. حدّث تطبيق Matiko Stadium.");
+    let permission=await PushNotifications.checkPermissions();
+    if(permission.receive!=="granted")permission=await PushNotifications.requestPermissions();
+    if(permission.receive!=="granted")throw new Error("لم تسمح بتفعيل الإشعارات. فعّلها من إعدادات الهاتف ثم حاول مجدداً.");
+    await PushNotifications.register();
+    showMessage("pushActivationMessage","تم تفعيل الإشعارات لهذا الحساب على هذا الهاتف.");
+    button.classList.add("hidden");
+  }catch(error){showMessage("pushActivationMessage",error.message||"تعذر تفعيل الإشعارات.",true);}
+  finally{button.disabled=false;await refreshTeamPushButton();}
+}
+$("activateTeamNotifications")?.addEventListener("click",activateTeamNotifications);
 
 function watchTeamNotifications(){
   const host=$("teamNotifications");
@@ -381,7 +400,8 @@ onAuthStateChanged(auth,async user=>{
     watchTeamNotifications();
     watchTeamAdminMessages();
     watchTeamAdminGroups();
-    setupTeamPushNotifications();
+    await prepareTeamPushNotifications();
+    await refreshTeamPushButton();
     $("teamName").textContent=profile.fullName||"فريقي";
     $("teamEmail").textContent=user.email||"";
     showMessage("pageMessage","تم تسجيل الدخول بنجاح.");
