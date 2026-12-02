@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
-  collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp, onSnapshot
+  collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp, onSnapshot, query, where
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const OWNER_UID = "hU0pqkyVYMYhBQ5GBAPHcHemph23";
@@ -20,7 +20,7 @@ async function markAllAdminNotificationsRead(){
   const button=$("markAllAdminNotificationsRead");
   if(button){button.disabled=true;button.textContent="جارٍ التحديث...";}
   try{
-    const snapshot=await getDocs(collection(db,"notifications"));
+    const snapshot=await getDocs(query(collection(db,"notifications"),where("userUid","==",OWNER_UID)));
     const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()));
     for(let i=0;i<unread.length;i+=450){
       const batch=writeBatch(db);
@@ -40,7 +40,7 @@ function notificationIsRead(data){
 }
 function watchAdminNotifications(){
   if(adminNotificationsUnsubscribe)return;
-  adminNotificationsUnsubscribe=onSnapshot(collection(db,"notifications"),snapshot=>{
+  adminNotificationsUnsubscribe=onSnapshot(query(collection(db,"notifications"),where("userUid","==",OWNER_UID)),snapshot=>{
     const host=$("adminNotificationsList");
     if(!host)return;
     const items=snapshot.docs
