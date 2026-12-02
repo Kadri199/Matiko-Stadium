@@ -46,6 +46,7 @@ function watchAdminNotifications(){
   },error=>console.error("Admin notifications listener failed:",error));
 }
 let adminPushListenersReady=false;
+let adminPushTokenRegistered=false;
 async function prepareAdminPushNotifications(){
   if(!window.Capacitor?.isNativePlatform?.())return;
   const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
@@ -57,11 +58,13 @@ async function prepareAdminPushNotifications(){
         await setDoc(doc(db,"users",OWNER_UID,"deviceTokens",token.value),{
           token:token.value,platform:"android",userUid:OWNER_UID,updatedAt:serverTimestamp()
         },{merge:true});
+        adminPushTokenRegistered=true;
         const status=$("adminPushActivationMessage");
         if(status)status.textContent="تم تسجيل هذا الهاتف لاستقبال إشعارات الإدارة.";
-      }catch(error){console.error("Could not save admin push token:",error);}
+        await refreshAdminPushButton();
+      }catch(error){adminPushTokenRegistered=false;console.error("Could not save admin push token:",error);const status=$("adminPushActivationMessage");if(status)status.textContent="تعذر حفظ رمز الهاتف: "+(error?.message||"حاول مرة أخرى.");await refreshAdminPushButton();}
     });
-    await PushNotifications.addListener("registrationError",error=>console.error("Admin push registration failed:",error));
+    await PushNotifications.addListener("registrationError",async error=>{adminPushTokenRegistered=false;console.error("Admin push registration failed:",error);const status=$("adminPushActivationMessage");if(status)status.textContent="فشل تسجيل الهاتف: "+(error?.message||"خطأ غير معروف");await refreshAdminPushButton();});
     adminPushListenersReady=true;
   }
   // If permission was granted earlier, silently refresh the owner device-token registration.
@@ -80,9 +83,11 @@ async function refreshAdminPushButton(){
     const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
     if(!PushNotifications)return;
     const permission=await PushNotifications.checkPermissions();
-    const active=permission.receive==="granted";
+    const active=permission.receive==="granted"&&adminPushTokenRegistered;
     button.classList.toggle("hidden",active);
-    if(status)status.textContent=active?"إشعارات الإدارة مفعّلة على هذا الهاتف.":"فعّل الإشعارات لتصلك تنبيهات الإدارة.";
+    button.textContent=permission.receive==="granted"?"🔄 إصلاح تسجيل الإشعارات":"🔔 تفعيل إشعارات الإدارة";
+    if(status&&!active&&permission.receive==="granted")status.textContent="الإذن مفعّل لكن لم نؤكد تسجيل هاتف الإدارة. اضغط لإعادة التسجيل.";
+    else if(status&&!active)status.textContent="فعّل الإشعارات لتصلك تنبيهات الإدارة.";
   }catch(error){console.warn("Could not check admin notification permission:",error);}
 }
 async function activateAdminNotifications(){
@@ -95,9 +100,9 @@ async function activateAdminNotifications(){
     let permission=await PushNotifications.checkPermissions();
     if(permission.receive!=="granted")permission=await PushNotifications.requestPermissions();
     if(permission.receive!=="granted")throw new Error("لم تسمح بتفعيل الإشعارات. فعّلها من إعدادات الهاتف ثم حاول مجدداً.");
+    adminPushTokenRegistered=false;
+    if(status)status.textContent="جارٍ تسجيل هاتف الإدارة... انتظر رسالة التأكيد.";
     await PushNotifications.register();
-    if(status)status.textContent="تم تفعيل إشعارات الإدارة على هذا الهاتف.";
-    if(button)button.classList.add("hidden");
   }catch(error){if(status){status.textContent=error.message||"تعذر تفعيل الإشعارات.";status.style.color="#a34d43";}}
   finally{if(button)button.disabled=false;await refreshAdminPushButton();}
 }
