@@ -36,3 +36,6 @@
 @media(max-width:600px){.admin-notification{align-items:flex-start;flex-direction:column}.admin-notifications-section{padding:13px}}
 
 .result-team-editor{display:grid;align-content:start;gap:12px;padding:14px;border:1px solid var(--line);border-radius:13px;background:#f8fbf9}.result-team-editor label{display:block}.result-crest-preview{width:76px;height:76px;object-fit:contain;justify-self:center;padding:6px;background:#fff;border:1px solid var(--line);border-radius:12px}.result-crest-preview.hidden{display:none}
+
+/* Crest pickers for direct admin bookings */
+.admin-book-crest-label{display:block;font-size:11px;font-weight:800;color:var(--muted);margin-top:9px}.form-card select[id^="adminBookCrest"]{display:block;width:100%;margin-top:5px;border:1px solid #d8e4dc;border-radius:10px;padding:9px;background:#fff;color:var(--ink)}.admin-book-crest-preview{display:none;width:54px;height:54px;object-fit:contain;margin:8px auto 0}
