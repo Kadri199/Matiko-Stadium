@@ -342,8 +342,8 @@ function renderRecords(target, docs, type) {
     const title=document.createElement("h3");
     const detail=document.createElement("p");
     if(type==="results"){
-      title.textContent=`${d.team1||"الفريق الأول"} ${d.score1??"—"} : ${d.score2??"—"} ${d.team2||"الفريق الثاني"}`;
-      detail.textContent=`الوقت: ${d.time||"—"}\nمسجلو ${d.team1}: ${(d.scorers1||[]).map(x=>x.name+" ("+x.goals+")").join("، ")||"—"}\nمسجلو ${d.team2}: ${(d.scorers2||[]).map(x=>x.name+" ("+x.goals+")").join("، ")||"—"}`;
+      title.textContent=d._upcoming?`${d.teamName||"الفريق الأول"} — VS — ${d.opponentName||"الفريق الثاني"}`:`${d.team1||"الفريق الأول"} ${d.score1??"—"} : ${d.score2??"—"} ${d.team2||"الفريق الثاني"}`;
+      detail.textContent=d._upcoming?`مباراة مؤكدة | ${d.day||"—"} | ${d.time||"—"} | يمكنك تعديل الشعارين قبل المباراة.`:`الوقت: ${d.time||"—"}\nمسجلو ${d.team1}: ${(d.scorers1||[]).map(x=>x.name+" ("+x.goals+")").join("، ")||"—"}\nمسجلو ${d.team2}: ${(d.scorers2||[]).map(x=>x.name+" ("+x.goals+")").join("، ")||"—"}`;
     } else if(type==="news"){
       title.textContent=d.title||"خبر";
       detail.textContent=d.body||"";
@@ -384,7 +384,7 @@ function renderRecords(target, docs, type) {
         if(!chosen)return;
         crestEdit.disabled=true;
         try{
-          await updateDoc(doc(db,"results",item.id),{crest1:chosen.crest1,crest2:chosen.crest2});
+          await updateDoc(doc(db,item.sourceCollection||"results",item.id),{crest1:chosen.crest1,crest2:chosen.crest2});
           await loadAll();
           message("resultMessage","تم تحديث شعاري الفريقين.");
         }catch(error){alert("تعذر تحديث الشعارين: "+error.message);crestEdit.disabled=false;}
@@ -397,7 +397,7 @@ function renderRecords(target, docs, type) {
         try{
           const chosenTime=await openResultTimeEditor(d.time||"");
           if(!chosenTime)return;
-          await updateDoc(doc(db,"results",item.id),{time:chosenTime});
+          await updateDoc(doc(db,item.sourceCollection||"results",item.id),{time:chosenTime});
           await loadAll();
           message("resultMessage","تم تحديث وقت المباراة.");
         }catch(error){
@@ -405,9 +405,8 @@ function renderRecords(target, docs, type) {
           timeEdit.disabled=false;
         }
       });
-      actions.append(timeEdit);
+      if(!d._upcoming){actions.append(timeEdit);actions.append(edit);}
       actions.append(crestEdit);
-      actions.append(edit);
     }
     const del=document.createElement("button");del.className="danger-btn";del.textContent=type==="users"?"حذف الملف":type==="news"?"🗑 حذف الخبر":"🗑 حذف";
     del.addEventListener("click",async()=>{
@@ -420,8 +419,15 @@ function renderRecords(target, docs, type) {
   });
 }
 async function loadCollection(name,target,type=name){
-  const snap=await getDocs(collection(db,name));
-  const docs=snap.docs.sort((a,b)=>{
+  let docs=[];
+  if(type==="results"){
+    const [resultsSnap,bookingsSnap]=await Promise.all([getDocs(collection(db,"results")),getDocs(collection(db,"bookings"))]);
+    docs=[...resultsSnap.docs,...bookingsSnap.docs.filter(item=>item.data().status==="approved").map(item=>({id:item.id,sourceCollection:"bookings",data:()=>({...item.data(),_upcoming:true})}))];
+  }else{
+    const snap=await getDocs(collection(db,name));
+    docs=snap.docs;
+  }
+  docs.sort((a,b)=>{
     const ta=a.data().createdAt?.seconds||0,tb=b.data().createdAt?.seconds||0;return tb-ta;
   });
   renderRecords(target,docs,type);
@@ -720,6 +726,7 @@ async function loadBookings(){
             await batch.commit();
           }
           await loadBookings();
+          const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
         }catch(e){alert("تعذر تحديث الطلب: "+e.message);btn.disabled=false;}
       });
       actions.append(btn);
@@ -785,7 +792,7 @@ $("adminBookingForm").addEventListener("submit",async e=>{
   const all=await getDocs(collection(db,"bookings"));
   if(all.docs.some(d=>normalizeBookingValue(d.data().day)===normalizeBookingValue(day)&&normalizeBookingValue(d.data().time)===normalizeBookingValue(time)&&d.data().status==="approved"))throw new Error("هذا الموعد محجوز بالفعل.");
   await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,day,time,note:"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
-  e.target.reset();setupAdminTeamSelects();message("adminBookingMessage","تم حجز الموعد بنجاح، وسيظهر باللون الأحمر في الرئيسية.");await loadBookings();
+  e.target.reset();setupAdminTeamSelects();message("adminBookingMessage","تم حجز الموعد بنجاح، وسيظهر مباشرة في نتائج المباريات بالصفحة الرئيسية.");await loadBookings();const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
  }catch(err){message("adminBookingMessage",err.message,true);}
 });
 $("scheduleForm").addEventListener("submit",async e=>{
