@@ -216,17 +216,18 @@ function openScorersEditor(team1, team2, current1, current2) {
 const availableClubCrests = [["Real Madrid","https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg"],["Barcelona","https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg"],["Manchester United","https://upload.wikimedia.org/wikipedia/en/7/7a/Manchester_United_FC_crest.svg"],["Liverpool","https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg"],["Manchester City","https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg"],["Arsenal","https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg"],["Chelsea","https://upload.wikimedia.org/wikipedia/en/c/cc/Chelsea_FC.svg"],["Tottenham","https://upload.wikimedia.org/wikipedia/en/b/b4/Tottenham_Hotspur.svg"],["Bayern Munich","https://upload.wikimedia.org/wikipedia/commons/8/8d/FC_Bayern_M%C3%BCnchen_logo_%282024%29.svg"],["Borussia Dortmund","https://upload.wikimedia.org/wikipedia/commons/6/67/Borussia_Dortmund_logo.svg"],["Paris Saint-Germain","https://upload.wikimedia.org/wikipedia/en/a/a7/Paris_Saint-Germain_F.C..svg"],["Juventus","https://upload.wikimedia.org/wikipedia/commons/1/15/Juventus_FC_2017_logo.svg"],["Inter Milan","https://upload.wikimedia.org/wikipedia/commons/0/05/FC_Internazionale_Milano_2021.svg"],["AC Milan","https://upload.wikimedia.org/wikipedia/commons/d/d0/Logo_of_AC_Milan.svg"],["Atletico Madrid","https://upload.wikimedia.org/wikipedia/en/f/f4/Atletico_Madrid_2017_logo.svg"],["Ajax","https://upload.wikimedia.org/wikipedia/en/7/79/Ajax_Amsterdam.svg"],["CS Constantine","https://assets.football-logos.cc/logos/algeria/256x256/cs-constantine.7736f860.png"],["MC Alger","https://assets.football-logos.cc/logos/algeria/256x256/mc-alger.07948633.png"],["CR Belouizdad","https://assets.football-logos.cc/logos/algeria/256x256/cr-belouizdad.c27becc8.png"],["ES Sétif","https://assets.football-logos.cc/logos/algeria/256x256/es-setif.9dbc0932.png"],["Newcastle United","https://upload.wikimedia.org/wikipedia/en/5/56/Newcastle_United_Logo.svg"],["Aston Villa","https://upload.wikimedia.org/wikipedia/en/9/9f/Aston_Villa_FC_crest_%282023%29.svg"],["West Ham United","https://upload.wikimedia.org/wikipedia/en/c/c2/West_Ham_United_FC_logo.svg"],["Everton","https://upload.wikimedia.org/wikipedia/en/7/7c/Everton_FC_logo.svg"],["Nottingham Forest","https://upload.wikimedia.org/wikipedia/en/e/e5/Nottingham_Forest_F.C._logo.svg"],["RB Leipzig","https://upload.wikimedia.org/wikipedia/en/0/04/RB_Leipzig_2014_logo.svg"],["Bayer Leverkusen","https://upload.wikimedia.org/wikipedia/en/5/59/Bayer_04_Leverkusen_logo.svg"],["AS Roma","https://upload.wikimedia.org/wikipedia/en/f/f7/AS_Roma_logo_%282017%29.svg"],["Napoli","https://upload.wikimedia.org/wikipedia/commons/2/2d/SSC_Neapel.svg"],["FC Porto","https://upload.wikimedia.org/wikipedia/en/f/f1/FC_Porto.svg"],["Benfica","https://upload.wikimedia.org/wikipedia/en/a/a2/SL_Benfica_logo.svg"],["Sporting CP","https://upload.wikimedia.org/wikipedia/en/3/3e/Sporting_Clube_de_Portugal_%28Logo%29.svg"],["Marseille","https://upload.wikimedia.org/wikipedia/commons/d/d8/Olympique_Marseille_logo.svg"],["Lyon","https://upload.wikimedia.org/wikipedia/en/a/a5/Olympique_Lyonnais.svg"],["AS Monaco","https://upload.wikimedia.org/wikipedia/en/b/ba/AS_Monaco_FC.svg"],["Celtic","https://upload.wikimedia.org/wikipedia/en/3/35/Celtic_FC.svg"],["Rangers","https://upload.wikimedia.org/wikipedia/en/4/43/Rangers_FC.svg"],["Galatasaray","https://upload.wikimedia.org/wikipedia/commons/2/20/Galatasaray_Sports_Club_Logo.svg"],["Fenerbahçe","https://upload.wikimedia.org/wikipedia/en/3/39/Fenerbah%C3%A7e.svg"],["Al Ahly","https://upload.wikimedia.org/wikipedia/en/8/8e/Al_Ahly_SC_logo.png"],["Zamalek","https://upload.wikimedia.org/wikipedia/en/6/6c/Zamalek_SC_logo.png"],["USM Alger","https://assets.football-logos.cc/logos/algeria/256x256/usm-alger.4c9c7b23.png"],["JS Kabylie","https://assets.football-logos.cc/logos/algeria/256x256/js-kabylie.91d5e9b3.png"]];
 
 let adminTeamProfiles=[];
+let adminUsersCache=[];
+let adminDirectorySyncPromise=null;
 let teamDirectoryUnsubscribe=null;
 function watchPublicTeamDirectory(){
   if(teamDirectoryUnsubscribe)return;
-  // Read the authoritative team profiles directly. Do not depend on the
-  // optional public mirror collection to populate either admin dropdown.
-  teamDirectoryUnsubscribe=onSnapshot(collection(db,"users"),snapshot=>{
+  // Use the names-only public directory instead of downloading private profiles.
+  teamDirectoryUnsubscribe=onSnapshot(collection(db,"teamDirectory"),snapshot=>{
     adminTeamProfiles=snapshot.docs
-      .filter(d=>d.data().role==="team"&&String(d.data().fullName||"").trim())
+      .filter(d=>String(d.data().fullName||"").trim())
       .map(d=>({uid:d.id,fullName:String(d.data().fullName).trim()}));
     setupAdminTeamSelects();
-  },error=>console.error("Could not watch registered team profiles:",error));
+  },error=>console.error("Could not watch registered team directory:",error));
 }
 function sortedTeamNames(){return [...new Set(adminTeamProfiles.map(x=>String(x.fullName||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));}
 function fillAdminTeamSelect(select,placeholder){
@@ -255,17 +256,25 @@ function updateOtherTeamInput(selectId,inputId){
   if(!show)input.value="";
 }
 async function syncPublicTeamDirectory(){
-  const users=await getDocs(collection(db,"users"));
-  const teams=users.docs.filter(d=>d.data().role==="team"&&String(d.data().fullName||"").trim());
-  adminTeamProfiles=teams.map(d=>({uid:d.id,fullName:String(d.data().fullName).trim()}));
-  // Populate BOTH controls immediately, before any optional mirror writes.
-  setupAdminTeamSelects();
-  // Keep the public directory in sync when rules permit; this is not required
-  // for the admin booking form to work.
-  for(const d of teams){
-    setDoc(doc(db,"teamDirectory",d.id),{fullName:String(d.data().fullName).trim(),updatedAt:serverTimestamp()},{merge:true})
-      .catch(error=>console.warn("Team directory mirror was not updated:",error));
-  }
+  // Reuse the first user scan for this admin-page session. loadAll() is called
+  // after many admin actions, so repeating this full collection read is wasteful.
+  if(adminDirectorySyncPromise)return adminDirectorySyncPromise;
+  adminDirectorySyncPromise=(async()=>{
+    const users=await getDocs(collection(db,"users"));
+    adminUsersCache=users.docs;
+    const teams=users.docs.filter(d=>d.data().role==="team"&&String(d.data().fullName||"").trim());
+    adminTeamProfiles=teams.map(d=>({uid:d.id,fullName:String(d.data().fullName).trim()}));
+    setupAdminTeamSelects();
+    renderRecords("usersAdminList",adminUsersCache,"users");
+    $("userCount").textContent=String(adminUsersCache.length);
+    // Backfill names-only public directory entries for older team accounts.
+    for(const d of teams){
+      setDoc(doc(db,"teamDirectory",d.id),{fullName:String(d.data().fullName).trim(),updatedAt:serverTimestamp()},{merge:true})
+        .catch(error=>console.warn("Team directory mirror was not updated:",error));
+    }
+    return adminUsersCache.length;
+  })().catch(error=>{adminDirectorySyncPromise=null;throw error;});
+  return adminDirectorySyncPromise;
 }
 function setResultTimeOptions(times, selected="") {
   const select=$("resultTime");
@@ -500,7 +509,18 @@ function renderRecords(target, docs, type) {
     del.addEventListener("click",async()=>{
       const warning=type==="users"?"سيُحذف ملف الفريق من Firestore فقط، ولن يُحذف حساب تسجيل الدخول. هل تريد المتابعة؟":"هل تريد حذف هذا المنشور نهائياً؟";
       if(!confirm(warning))return;
-      try{await deleteDoc(doc(db,type==="users"?"users":type,item.id));await loadAll();}
+      try{
+        if(type==="users"){
+          await Promise.all([
+            deleteDoc(doc(db,"users",item.id)),
+            deleteDoc(doc(db,"teamDirectory",item.id))
+          ]);
+          adminDirectorySyncPromise=null;
+        }else{
+          await deleteDoc(doc(db,type,item.id));
+        }
+        await loadAll();
+      }
       catch(e){alert("تعذر الحذف: "+e.message);}
     });
     actions.append(del);card.append(content,actions);host.append(card);
@@ -509,7 +529,10 @@ function renderRecords(target, docs, type) {
 async function loadCollection(name,target,type=name){
   let docs=[];
   if(type==="results"){
-    const [resultsSnap,bookingsSnap]=await Promise.all([getDocs(collection(db,"results")),getDocs(collection(db,"bookings"))]);
+    const [resultsSnap,bookingsSnap]=await Promise.all([
+      getDocs(collection(db,"results")),
+      getDocs(query(collection(db,"bookings"),where("status","==","approved")))
+    ]);
     docs=[...resultsSnap.docs,...bookingsSnap.docs.filter(item=>item.data().status==="approved").map(item=>({id:item.id,sourceCollection:"bookings",data:()=>({...item.data(),_upcoming:true})}))];
   }else{
     const snap=await getDocs(collection(db,name));
@@ -604,13 +627,10 @@ function openAdminDirectChat(teamUid,teamName){
 let adminDirectMessagesUnsubscribe=null;
 function watchAdminDirectMessages(){
   if(adminDirectMessagesUnsubscribe)return;
-  adminDirectMessagesUnsubscribe=onSnapshot(collection(db,"users"),snapshot=>{
+  adminDirectMessagesUnsubscribe=onSnapshot(collection(db,"teamDirectory"),snapshot=>{
     const host=$("adminDirectMessagesList");if(!host)return;
-    // Include every named team profile, even if an older account is missing
-    // the role field. This prevents a valid team conversation from disappearing
-    // from the admin inbox because of legacy profile data.
     const teams=snapshot.docs
-      .filter(item=>item.id!==OWNER_UID && String(item.data().fullName||"").trim())
+      .filter(item=>String(item.data().fullName||"").trim())
       .sort((a,b)=>(a.data().fullName||"").localeCompare(b.data().fullName||"","ar"));
     host.innerHTML="";
     const heading=document.createElement("h2");
@@ -645,7 +665,7 @@ function openAdminGroupCreator(){
  const list=document.createElement("div");list.style.cssText="display:grid;gap:8px;max-height:48vh;overflow:auto;padding:8px 2px";const status=document.createElement("p");status.style.color="#a34d43";
  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="إلغاء";cancel.className="btn btn-ghost";const create=document.createElement("button");create.type="button";create.textContent="إنشاء المجموعة";create.className="btn btn-primary";actions.append(cancel,create);panel.append(title,hint,list,status,actions);overlay.append(panel);document.body.append(overlay);
  const chosen=new Set();let teams=[],stop=null,closed=false;const close=()=>{if(closed)return;closed=true;stop?.();overlay.remove();};cancel.onclick=close;overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
- stop=onSnapshot(collection(db,"users"),snap=>{teams=snap.docs.filter(x=>x.data().role==="team").map(x=>({uid:x.id,name:x.data().fullName||"فريق"})).sort((x,y)=>x.name.localeCompare(y.name,"ar"));list.innerHTML="";
+ stop=onSnapshot(collection(db,"teamDirectory"),snap=>{teams=snap.docs.map(x=>({uid:x.id,name:x.data().fullName||"فريق"})).sort((x,y)=>x.name.localeCompare(y.name,"ar"));list.innerHTML="";
  teams.forEach(x=>{const label=document.createElement("label");label.style.cssText="display:flex;gap:10px;padding:9px;border:1px solid #e0e9e3;border-radius:10px";const cb=document.createElement("input");cb.type="checkbox";cb.checked=chosen.has(x.uid);cb.onchange=()=>{if(cb.checked&&chosen.size>=3){cb.checked=false;status.textContent="الحد الأقصى 3 فرق.";return;}cb.checked?chosen.add(x.uid):chosen.delete(x.uid);status.textContent="المختار: "+chosen.size+"/3";};const name=document.createElement("span");name.textContent=x.name;label.append(cb,name);list.append(label);});});
  create.onclick=async()=>{if(!chosen.size){status.textContent="اختر فريقاً واحداً على الأقل.";return;}create.disabled=true;try{const people=teams.filter(x=>chosen.has(x.uid));const ref=await addDoc(collection(db,"adminGroupConversations"),{participantUids:people.map(x=>x.uid),participantNames:people.map(x=>x.name),createdByUid:OWNER_UID,createdAt:serverTimestamp()});close();openAdminGroupChat(ref.id,people);}catch(e){status.textContent=e.message;create.disabled=false;}};
 }
@@ -709,15 +729,15 @@ function watchAdminChallenges(){
   });
 }
 async function getBookingNotificationRecipients(booking){
-  // Resolve recipients from the authoritative user profiles, not the optional
-  // teamDirectory mirror, which may be missing or out of date.
-  const usersSnap=await getDocs(collection(db,"users"));
-  const teamProfiles=usersSnap.docs
-    .filter(team=>team.data().role==="team")
-    .map(team=>({uid:team.id,fullName:String(team.data().fullName||"").trim()}));
+  // Resolve legacy name-only opponents from the small public team directory.
   const names=[booking.teamName,booking.opponentName]
     .map(name=>String(name||"").trim())
     .filter(Boolean);
+  let teamProfiles=[];
+  if(names.length){
+    const directorySnap=await getDocs(query(collection(db,"teamDirectory"),where("fullName","in",[...new Set(names)])));
+    teamProfiles=directorySnap.docs.map(team=>({uid:team.id,fullName:String(team.data().fullName||"").trim()}));
+  }
   const recipients=[
     booking.teamUid&&booking.teamUid!=="admin"?booking.teamUid:null,
     booking.opponentUid&&booking.opponentUid!=="admin"?booking.opponentUid:null,
@@ -831,8 +851,8 @@ async function loadAll(){
     await syncPublicTeamDirectory();
     watchPublicTeamDirectory();
     watchAdminChallenges();
-    const [users,results,news]=await Promise.all([
-      loadCollection("users","usersAdminList","users"),
+    const users=await syncPublicTeamDirectory();
+    const [results,news]=await Promise.all([
       loadCollection("results","resultsAdminList","results"),
       loadCollection("news","newsAdminList","news")
     ]);
