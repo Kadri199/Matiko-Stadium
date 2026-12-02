@@ -200,11 +200,22 @@ function fillAdminTeamSelect(select,placeholder){
   first.value="";first.textContent=placeholder;select.appendChild(first);
   const names=sortedTeamNames();
   names.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);});
-  if(names.includes(previous))select.value=previous;
+  const other=document.createElement("option");other.value="__other__";other.textContent="فريق آخر";select.appendChild(other);
+  if(names.includes(previous)||previous==="__other__")select.value=previous;
 }
 function setupAdminTeamSelects(){
   fillAdminTeamSelect($("adminBookTeam1"),"اختر الفريق الأول");
   fillAdminTeamSelect($("adminBookTeam2"),"اختر الفريق الثاني");
+  updateOtherTeamInput("adminBookTeam1","adminBookTeam1Other");
+  updateOtherTeamInput("adminBookTeam2","adminBookTeam2Other");
+}
+function updateOtherTeamInput(selectId,inputId){
+  const select=$(selectId),input=$(inputId);
+  if(!select||!input)return;
+  const show=select.value==="__other__";
+  input.classList.toggle("hidden",!show);
+  input.required=show;
+  if(!show)input.value="";
 }
 async function syncPublicTeamDirectory(){
   const users=await getDocs(collection(db,"users"));
@@ -759,10 +770,14 @@ function activateAdminPanel(name){
 document.querySelectorAll(".nav-item").forEach(btn=>btn.addEventListener("click",()=>activateAdminPanel(btn.dataset.panel)));
 $("logoutBtn").addEventListener("click",async()=>{await signOut(auth);location.href="index.html";});
 
+$("adminBookTeam1").addEventListener("change",()=>updateOtherTeamInput("adminBookTeam1","adminBookTeam1Other"));
+$("adminBookTeam2").addEventListener("change",()=>updateOtherTeamInput("adminBookTeam2","adminBookTeam2Other"));
 $("adminBookingForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!ownerReady)return;
- const team1=$("adminBookTeam1").value.trim();
- const team2=$("adminBookTeam2").value.trim();
+ const team1Selection=$("adminBookTeam1").value;
+ const team2Selection=$("adminBookTeam2").value;
+ const team1=(team1Selection==="__other__"?$("adminBookTeam1Other").value:team1Selection).trim();
+ const team2=(team2Selection==="__other__"?$("adminBookTeam2Other").value:team2Selection).trim();
  const day=$("adminBookDay").value,time=$("adminBookTime").value;
  if(!team1||!team2||team1===team2){message("adminBookingMessage","يرجى اختيار فريقين مختلفين أو إدخال اسميهما.",true);return;}
  try{
