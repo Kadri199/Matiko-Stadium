@@ -16,6 +16,25 @@ function message(id, text, error=false) {
 }
 
 let adminNotificationsUnsubscribe=null;
+async function markAllAdminNotificationsRead(){
+  const button=$("markAllAdminNotificationsRead");
+  if(button){button.disabled=true;button.textContent="جارٍ التحديث...";}
+  try{
+    const snapshot=await getDocs(collection(db,"notifications"));
+    const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()));
+    for(let i=0;i<unread.length;i+=450){
+      const batch=writeBatch(db);
+      unread.slice(i,i+450).forEach(item=>batch.update(item.ref,{read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()}));
+      await batch.commit();
+    }
+    if(button)button.textContent="تمت قراءة الكل";
+  }catch(error){
+    console.error("Mark all admin notifications read failed:",error);
+    if(button)button.textContent="تعذر التحديث، حاول مجدداً";
+  }finally{
+    if(button)button.disabled=false;
+  }
+}
 function notificationIsRead(data){
   return data.read===true||data.isRead===true||data.seen===true||data.status==="read";
 }
@@ -29,6 +48,20 @@ function watchAdminNotifications(){
       .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
     const count=$("adminNotificationCount");
     if(count)count.textContent=items.length+" غير مقروء";
+    let bulkButton=$("markAllAdminNotificationsRead");
+    if(!bulkButton){
+      const heading=document.querySelector(".admin-notifications-heading");
+      if(heading){
+        bulkButton=document.createElement("button");
+        bulkButton.id="markAllAdminNotificationsRead";
+        bulkButton.type="button";
+        bulkButton.className="btn btn-ghost";
+        bulkButton.textContent="تمت قراءة الكل";
+        bulkButton.addEventListener("click",markAllAdminNotificationsRead);
+        heading.append(bulkButton);
+      }
+    }
+    if(bulkButton)bulkButton.hidden=items.length===0;
     host.innerHTML="";
     if(!items.length){host.innerHTML='<div class="empty-state">لا توجد إشعارات جديدة حالياً.</div>';return;}
     items.slice(0,40).forEach(item=>{
