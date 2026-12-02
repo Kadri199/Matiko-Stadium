@@ -432,8 +432,12 @@ function renderHomepageResults() {
       crest.referrerPolicy = "no-referrer";
       return crest;
     };
-    const team1 = makeTeam(item.team1, "home");
-    const team2 = makeTeam(item.team2, "away");
+    // Approved bookings store names as teamName/opponentName;
+    // published results store them as team1/team2.
+    const displayTeam1 = item._upcoming ? item.teamName : item.team1;
+    const displayTeam2 = item._upcoming ? item.opponentName : item.team2;
+    const team1 = makeTeam(displayTeam1, "home");
+    const team2 = makeTeam(displayTeam2, "away");
     const homeScore = Number(item.score1);
     const awayScore = Number(item.score2);
     if (!item._upcoming && Number.isFinite(homeScore) && Number.isFinite(awayScore) && homeScore !== awayScore) {
