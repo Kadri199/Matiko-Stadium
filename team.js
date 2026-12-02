@@ -23,6 +23,7 @@ function showMessage(id, value, error=false) {
 
 let activePushUid=null;
 let teamPushListenersReady=false;
+let teamPushTokenRegistered=false;
 async function prepareTeamPushNotifications(){
   if(!window.Capacitor?.isNativePlatform?.()||!currentUser?.uid)return;
   activePushUid=currentUser.uid;
@@ -36,12 +37,17 @@ async function prepareTeamPushNotifications(){
         await setDoc(doc(db,"users",uid,"deviceTokens",token.value),{
           token:token.value,platform:"android",userUid:uid,updatedAt:serverTimestamp()
         },{merge:true});
+        teamPushTokenRegistered=true;
         console.info("Matiko Stadium push token registered for account:",uid);
-      }catch(error){console.error("Could not save push token:",error);showMessage("pushActivationMessage","تعذر حفظ رمز الإشعارات. حاول مرة أخرى.",true);}
+        showMessage("pushActivationMessage","تم تسجيل هذا الهاتف لاستقبال إشعارات الفريق.");
+        await refreshTeamPushButton();
+      }catch(error){teamPushTokenRegistered=false;console.error("Could not save push token:",error);showMessage("pushActivationMessage","تعذر حفظ رمز الإشعارات: "+(error?.message||"حاول مرة أخرى."),true);await refreshTeamPushButton();}
     });
-    await PushNotifications.addListener("registrationError",error=>{
+    await PushNotifications.addListener("registrationError",async error=>{
+      teamPushTokenRegistered=false;
       console.error("Matiko Stadium push registration failed:",error);
-      showMessage("pushActivationMessage","فشل تفعيل الإشعارات: "+(error?.message||"خطأ غير معروف"),true);
+      showMessage("pushActivationMessage","فشل تسجيل الهاتف: "+(error?.message||"خطأ غير معروف"),true);
+      await refreshTeamPushButton();
     });
     await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
       const target=action.notification?.data?.url;
@@ -66,9 +72,11 @@ async function refreshTeamPushButton(){
     const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
     if(!PushNotifications)return;
     const permission=await PushNotifications.checkPermissions();
-    const active=permission.receive==="granted";
+    const active=permission.receive==="granted"&&teamPushTokenRegistered;
     button.classList.toggle("hidden",active);
-    if(note)note.textContent=active?"الإشعارات مفعّلة على هذا الهاتف.": "فعّل الإشعارات لتصلك تنبيهات الملعب.";
+    button.textContent=permission.receive==="granted"?"🔄 إصلاح تسجيل الإشعارات":"🔔 تفعيل الإشعارات";
+    if(note&&!active&&permission.receive==="granted")note.textContent="الإذن مفعّل لكن لم نؤكد تسجيل الهاتف. اضغط لإعادة التسجيل.";
+    else if(note&&!active)note.textContent="فعّل الإشعارات لتصلك تنبيهات الملعب.";
   }catch(error){console.warn("Could not check team notification permission:",error);}
 }
 async function activateTeamNotifications(){
@@ -82,9 +90,9 @@ async function activateTeamNotifications(){
     let permission=await PushNotifications.checkPermissions();
     if(permission.receive!=="granted")permission=await PushNotifications.requestPermissions();
     if(permission.receive!=="granted")throw new Error("لم تسمح بتفعيل الإشعارات. فعّلها من إعدادات الهاتف ثم حاول مجدداً.");
+    teamPushTokenRegistered=false;
+    showMessage("pushActivationMessage","جارٍ تسجيل هذا الهاتف... انتظر رسالة التأكيد.");
     await PushNotifications.register();
-    showMessage("pushActivationMessage","تم تفعيل الإشعارات لهذا الحساب على هذا الهاتف.");
-    button.classList.add("hidden");
   }catch(error){showMessage("pushActivationMessage",error.message||"تعذر تفعيل الإشعارات.",true);}
   finally{button.disabled=false;await refreshTeamPushButton();}
 }
