@@ -16,13 +16,16 @@ function message(id, text, error=false) {
 }
 
 let adminNotificationsUnsubscribe=null;
+function notificationIsRead(data){
+  return data.read===true||data.isRead===true||data.seen===true||data.status==="read";
+}
 function watchAdminNotifications(){
   if(adminNotificationsUnsubscribe)return;
   adminNotificationsUnsubscribe=onSnapshot(collection(db,"notifications"),snapshot=>{
     const host=$("adminNotificationsList");
     if(!host)return;
     const items=snapshot.docs
-      .filter(item=>item.data().userUid===OWNER_UID&&item.data().read!==true)
+      .filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()))
       .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
     const count=$("adminNotificationCount");
     if(count)count.textContent=items.length+" غير مقروء";
@@ -38,7 +41,7 @@ function watchAdminNotifications(){
       const mark=document.createElement("button");mark.type="button";mark.className="btn btn-ghost";mark.textContent="تم القراءة";
       mark.addEventListener("click",async()=>{
         mark.disabled=true;
-        try{await updateDoc(doc(db,"notifications",item.id),{read:true});}
+        try{await updateDoc(doc(db,"notifications",item.id),{read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()});}
         catch(error){mark.disabled=false;console.error("Mark admin notification read failed:",error);}
       });
       card.append(mark);
