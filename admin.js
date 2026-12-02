@@ -800,6 +800,27 @@ $("scheduleForm").addEventListener("submit",async e=>{
 });
 fillCrestSelect($("resultCrest1"));
 fillCrestSelect($("resultCrest2"));
+function updateResultTeamLabels(){
+  const team1=$("resultTeam1").value.trim()||"الفريق الأول";
+  const team2=$("resultTeam2").value.trim()||"الفريق الثاني";
+  $("score1Label").textContent="نتيجة "+team1;
+  $("score2Label").textContent="نتيجة "+team2;
+}
+function updateResultCrestPreview(teamNumber){
+  const select=$("resultCrest"+teamNumber);
+  const preview=$("resultCrestPreview"+teamNumber);
+  if(!select||!preview)return;
+  if(select.value){
+    preview.src=select.value;
+    preview.classList.remove("hidden");
+  }else{
+    preview.removeAttribute("src");
+    preview.classList.add("hidden");
+  }
+}
+["resultTeam1","resultTeam2"].forEach(id=>$(id).addEventListener("input",updateResultTeamLabels));
+[1,2].forEach(number=>$("resultCrest"+number).addEventListener("change",()=>updateResultCrestPreview(number)));
+updateResultTeamLabels();
 $("resultForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!ownerReady)return;
   try{
