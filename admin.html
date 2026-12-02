@@ -53,8 +53,8 @@
           <form id="adminBookingForm" class="form-card" style="margin-top:18px">
             <h2>حجز موعد من الإدارة</h2><p class="hint">اختر الفريقين والموعد، وسيظهر الحجز مؤكداً مباشرة في الرئيسية.</p>
             <div class="form-grid">
-              <label>الفريق الأول<select id="adminBookTeam1" required><option value="">اختر الفريق الأول</option></select><input id="adminBookTeam1Other" class="hidden" type="text" maxlength="80" placeholder="اكتب اسم الفريق الأول الآخر" style="margin-top:8px"></label>
-              <label>الفريق الثاني<select id="adminBookTeam2" required><option value="">اختر الفريق الثاني</option></select><input id="adminBookTeam2Other" class="hidden" type="text" maxlength="80" placeholder="اكتب اسم الفريق الثاني الآخر" style="margin-top:8px"></label>
+              <label>الفريق الأول<select id="adminBookTeam1" required><option value="">اختر الفريق الأول</option></select><input id="adminBookTeam1Other" class="hidden" type="text" maxlength="80" placeholder="اكتب اسم الفريق الأول الآخر" style="margin-top:8px"><span class="admin-book-crest-label">شعار الفريق الأول</span><select id="adminBookCrest1" aria-label="شعار الفريق الأول"></select><img id="adminBookCrestPreview1" class="admin-book-crest-preview" alt="معاينة شعار الفريق الأول"></label>
+              <label>الفريق الثاني<select id="adminBookTeam2" required><option value="">اختر الفريق الثاني</option></select><input id="adminBookTeam2Other" class="hidden" type="text" maxlength="80" placeholder="اكتب اسم الفريق الثاني الآخر" style="margin-top:8px"><span class="admin-book-crest-label">شعار الفريق الثاني</span><select id="adminBookCrest2" aria-label="شعار الفريق الثاني"></select><img id="adminBookCrestPreview2" class="admin-book-crest-preview" alt="معاينة شعار الفريق الثاني"></label>
               <label>اليوم<select id="adminBookDay" required><option>الأحد</option><option>الإثنين</option><option>الثلاثاء</option><option>الأربعاء</option><option>الخميس</option><option>الجمعة</option><option>السبت</option></select></label>
               <label>الساعة<select id="adminBookTime" required><option>16:00 – 17:00</option><option>17:00 – 18:00</option><option>18:00 – 19:00</option><option>19:00 – 20:00</option><option>20:00 – 21:00</option><option>21:00 – 22:00</option></select></label>
             </div><button class="btn btn-primary">تأكيد الحجز</button><p class="message" id="adminBookingMessage"></p>
@@ -106,6 +106,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="admin.js?v=results-list-only-20261203"></script>
+  <script type="module" src="admin.js?v=admin-booking-team-crests-20261203"></script>
 </body>
 </html>
