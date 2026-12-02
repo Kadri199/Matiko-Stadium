@@ -494,21 +494,6 @@ function renderRecords(target, docs, type) {
           edit.disabled=false;
         }
       });
-      if(!d._upcoming){
-        const timeEdit=document.createElement("button");
-        timeEdit.type="button";timeEdit.className="edit-btn";timeEdit.textContent="تعديل الوقت";
-        timeEdit.addEventListener("click",async()=>{
-          timeEdit.disabled=true;
-          try{
-            const chosenTime=await openResultTimeEditor(d.time||"");
-            if(!chosenTime)return;
-            await updateDoc(doc(db,item.sourceCollection||"results",item.id),{time:chosenTime});
-            await loadAll();
-            message("resultMessage","تم تحديث وقت المباراة.");
-          }catch(error){alert("تعذر تحديث وقت المباراة: "+error.message);timeEdit.disabled=false;}
-        });
-        actions.append(timeEdit);
-      }
       actions.append(edit);
     }
     const del=document.createElement("button");del.className="danger-btn";del.textContent=type==="users"?"حذف الملف":type==="news"?"🗑 حذف الخبر":"🗑 حذف";
