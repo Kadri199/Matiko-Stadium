@@ -130,7 +130,11 @@ onSnapshot(query(collection(db, "bookings"), where("status", "==", "approved")),
     const match = {id:item.id,...item.data()};
     if (match.day && match.time) approvedMatches.set(normalizeMatchKey(match.day,match.time), match);
   });
+  // Reuse this same live snapshot for homepage results instead of opening
+  // a second identical Firestore listener.
+  latestApprovedBookingsSnapshot = snapshot;
   renderSlots();
+  if (latestResultsSnapshot) renderHomepageResults();
   setBookingSyncStatus(approvedMatches.size ? `المواعيد المؤكدة: ${approvedMatches.size}` : "لا توجد مواعيد مؤكدة حالياً.");
 }, error => {
   console.error("Could not load approved match details:", error);
@@ -542,12 +546,7 @@ onSnapshot(collection(db, "results"), snapshot => {
   console.error("Could not load homepage results:", error);
   $("resultsList").innerHTML = '<article class="result-card"><div class="result-date">تعذر تحميل النتائج</div><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
 });
-onSnapshot(query(collection(db,"bookings"),where("status","==","approved")),snapshot=>{
-  latestApprovedBookingsSnapshot=snapshot;
-  renderHomepageResults();
-},error=>{
-  console.error("Could not load confirmed matches for homepage:",error);
-});
+// Homepage results reuse the approved-bookings snapshot loaded above.
 
 onSnapshot(collection(db, "news"), renderHomepageNews, error => {
   console.error("Could not load homepage news:", error);
