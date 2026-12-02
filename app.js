@@ -726,12 +726,12 @@ $("requestForm").addEventListener("submit", async e => {
     if(selectedOpponentUid && selectedOpponentUid===currentUser.uid) throw new Error("لا يمكنك اختيار فريقك لمواجهته.");
     const normalizeTeamName=value=>String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/\s+/g,"").toLowerCase();
     if(normalizeTeamName(opponent)===normalizeTeamName(teamName)) throw new Error("لا يمكنك اختيار اسم فريقك لمواجهته.");
-    await addDoc(collection(db,"bookings"),{
+    const bookingRef=await addDoc(collection(db,"bookings"),{
       teamUid:currentUser.uid,teamEmail:currentUser.email||"",teamName,
       opponentUid:selectedOpponentUid,opponentName:opponent,day:selectedDay,time:selectedSlot,
       note:$("requestNote").value.trim(),status:"pending",createdAt:serverTimestamp()
     });
-    await addDoc(collection(db,"notifications"),{userUid:"hU0pqkyVYMYhBQ5GBAPHcHemph23",title:"طلب حجز جديد",body:teamName+" طلب مباراة ضد "+opponent+" يوم "+selectedDay+" على الساعة "+selectedSlot,type:"booking_request",bookingId:"",read:false,createdAt:serverTimestamp()});
+    await addDoc(collection(db,"notifications"),{userUid:"hU0pqkyVYMYhBQ5GBAPHcHemph23",title:"طلب حجز جديد",body:teamName+" طلب مباراة ضد "+opponent+" يوم "+selectedDay+" على الساعة "+selectedSlot,type:"booking_request",bookingId:bookingRef.id,read:false,createdAt:serverTimestamp()});
     e.target.reset();populateOpponentOptions();
     showMessage("requestMessage","تم إرسال طلب الحجز بنجاح. يبقى الطلب قيد الانتظار حتى موافقة إدارة الملعب.",false);
   } catch(err) { showMessage("requestMessage","تعذر إرسال الطلب: "+err.message); }
