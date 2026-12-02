@@ -198,9 +198,9 @@ function fillAdminTeamSelect(select,placeholder){
   select.innerHTML="";
   const first=document.createElement("option");
   first.value="";first.textContent=placeholder;select.appendChild(first);
+  const other=document.createElement("option");other.value="__other__";other.textContent="فريق آخر";select.appendChild(other);
   const names=sortedTeamNames();
   names.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);});
-  const other=document.createElement("option");other.value="__other__";other.textContent="فريق آخر";select.appendChild(other);
   if(names.includes(previous)||previous==="__other__")select.value=previous;
 }
 function setupAdminTeamSelects(){
