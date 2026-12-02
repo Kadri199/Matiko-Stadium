@@ -831,14 +831,16 @@ updateResultTeamLabels();
 $("resultForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!ownerReady)return;
   try{
-    await addDoc(collection(db,"results"),{
+    const bookingId=new URLSearchParams(location.search).get("bookingId")||"";
+    const resultRef=await addDoc(collection(db,"results"),{
       date:$("matchDate").value,time:$("resultTime").value,team1:$("resultTeam1").value.trim(),score1:Number($("score1").value),
       team2:$("resultTeam2").value.trim(),score2:Number($("score2").value),
       crest1:$("resultCrest1").value,crest2:$("resultCrest2").value,
       scorers1:parseScorers($("scorers1").value),scorers2:parseScorers($("scorers2").value),
-      createdAt:serverTimestamp()
+      bookingId,createdAt:serverTimestamp()
     });
-    e.target.reset();message("resultMessage","تم نشر النتيجة بنجاح.");await loadAll();
+    if(bookingId)await updateDoc(doc(db,"bookings",bookingId),{status:"completed",completedAt:serverTimestamp(),resultId:resultRef.id});
+    e.target.reset();message("resultMessage","تم نشر النتيجة ونقل المباراة إلى النتائج السابقة.");await loadAll();
   }catch(err){message("resultMessage",err.message,true);}
 });
 const CLOUDINARY_CLOUD_NAME = "vigpliv3";
