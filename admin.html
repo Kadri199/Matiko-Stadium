@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=admin-direct-messages-20261129">
+  <link rel="stylesheet" href="admin.css?v=admin-other-team-20261202">
 </head>
 <body>
   <header class="admin-header">
@@ -53,8 +53,8 @@
           <form id="adminBookingForm" class="form-card" style="margin-top:18px">
             <h2>حجز موعد من الإدارة</h2><p class="hint">اختر الفريقين والموعد، وسيظهر الحجز مؤكداً مباشرة في الرئيسية.</p>
             <div class="form-grid">
-              <label>الفريق الأول<select id="adminBookTeam1" required><option value="">اختر الفريق الأول</option></select></label>
-              <label>الفريق الثاني<select id="adminBookTeam2" required><option value="">اختر الفريق الثاني</option></select></label>
+              <label>الفريق الأول<select id="adminBookTeam1" required><option value="">اختر الفريق الأول</option></select><input id="adminBookTeam1Other" class="hidden" type="text" maxlength="80" placeholder="اكتب اسم الفريق الأول الآخر" style="margin-top:8px"></label>
+              <label>الفريق الثاني<select id="adminBookTeam2" required><option value="">اختر الفريق الثاني</option></select><input id="adminBookTeam2Other" class="hidden" type="text" maxlength="80" placeholder="اكتب اسم الفريق الثاني الآخر" style="margin-top:8px"></label>
               <label>اليوم<select id="adminBookDay" required><option>الأحد</option><option>الإثنين</option><option>الثلاثاء</option><option>الأربعاء</option><option>الخميس</option><option>الجمعة</option><option>السبت</option></select></label>
               <label>الساعة<select id="adminBookTime" required><option>16:00 – 17:00</option><option>17:00 – 18:00</option><option>18:00 – 19:00</option><option>19:00 – 20:00</option><option>20:00 – 21:00</option><option>21:00 – 22:00</option></select></label>
             </div><button class="btn btn-primary">تأكيد الحجز</button><p class="message" id="adminBookingMessage"></p>
@@ -112,6 +112,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="admin.js?v=multi-device-admin-push-20261202"></script>
+  <script type="module" src="admin.js?v=admin-other-team-20261202"></script>
 </body>
 </html>
