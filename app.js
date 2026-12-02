@@ -336,7 +336,30 @@ function renderHomepageResults() {
       { names:["inter milan","inter","انتر ميلان","إنتر ميلان"], url:"https://upload.wikimedia.org/wikipedia/commons/0/05/FC_Internazionale_Milano_2021.svg" },
       { names:["ac milan","milan","ميلان"], url:"https://upload.wikimedia.org/wikipedia/commons/d/d0/Logo_of_AC_Milan.svg" },
       { names:["atletico madrid","اتلتيكو مدريد","أتلتيكو مدريد"], url:"https://upload.wikimedia.org/wikipedia/en/f/f4/Atletico_Madrid_2017_logo.svg" },
-      { names:["ajax","أياكس","اياكس"], url:"https://upload.wikimedia.org/wikipedia/en/7/79/Ajax_Amsterdam.svg" }
+      { names:["ajax","أياكس","اياكس"], url:"https://upload.wikimedia.org/wikipedia/en/7/79/Ajax_Amsterdam.svg" },
+      { names:["newcastle united","newcastle","نيوكاسل"], url:"https://upload.wikimedia.org/wikipedia/en/5/56/Newcastle_United_Logo.svg" },
+      { names:["aston villa","استون فيلا","أستون فيلا"], url:"https://upload.wikimedia.org/wikipedia/en/9/9f/Aston_Villa_FC_crest_%282023%29.svg" },
+      { names:["west ham","west ham united","وست هام"], url:"https://upload.wikimedia.org/wikipedia/en/c/c2/West_Ham_United_FC_logo.svg" },
+      { names:["everton","ايفرتون","إيفرتون"], url:"https://upload.wikimedia.org/wikipedia/en/7/7c/Everton_FC_logo.svg" },
+      { names:["nottingham forest","نوتنغهام فورست"], url:"https://upload.wikimedia.org/wikipedia/en/e/e5/Nottingham_Forest_F.C._logo.svg" },
+      { names:["rb leipzig","leipzig","لايبزيغ"], url:"https://upload.wikimedia.org/wikipedia/en/0/04/RB_Leipzig_2014_logo.svg" },
+      { names:["bayer leverkusen","leverkusen","باير ليفركوزن"], url:"https://upload.wikimedia.org/wikipedia/en/5/59/Bayer_04_Leverkusen_logo.svg" },
+      { names:["roma","as roma","روما"], url:"https://upload.wikimedia.org/wikipedia/en/f/f7/AS_Roma_logo_%282017%29.svg" },
+      { names:["napoli","نابولي"], url:"https://upload.wikimedia.org/wikipedia/commons/2/2d/SSC_Neapel.svg" },
+      { names:["porto","fc porto","بورتو"], url:"https://upload.wikimedia.org/wikipedia/en/f/f1/FC_Porto.svg" },
+      { names:["benfica","بنفيكا"], url:"https://upload.wikimedia.org/wikipedia/en/a/a2/SL_Benfica_logo.svg" },
+      { names:["sporting lisbon","sporting cp","سبورتينغ لشبونة"], url:"https://upload.wikimedia.org/wikipedia/en/3/3e/Sporting_Clube_de_Portugal_%28Logo%29.svg" },
+      { names:["marseille","olympique marseille","مارسيليا"], url:"https://upload.wikimedia.org/wikipedia/commons/d/d8/Olympique_Marseille_logo.svg" },
+      { names:["lyon","olympique lyonnais","ليون"], url:"https://upload.wikimedia.org/wikipedia/en/a/a5/Olympique_Lyonnais.svg" },
+      { names:["monaco","as monaco","موناكو"], url:"https://upload.wikimedia.org/wikipedia/en/b/ba/AS_Monaco_FC.svg" },
+      { names:["celtic","سيلتيك"], url:"https://upload.wikimedia.org/wikipedia/en/3/35/Celtic_FC.svg" },
+      { names:["rangers","رينجرز"], url:"https://upload.wikimedia.org/wikipedia/en/4/43/Rangers_FC.svg" },
+      { names:["galatasaray","غلطة سراي","جالاتاسراي"], url:"https://upload.wikimedia.org/wikipedia/commons/2/20/Galatasaray_Sports_Club_Logo.svg" },
+      { names:["fenerbahce","فنربخشة"], url:"https://upload.wikimedia.org/wikipedia/en/3/39/Fenerbah%C3%A7e.svg" },
+      { names:["al ahly","al-ahly","الاهلي","الأهلي"], url:"https://upload.wikimedia.org/wikipedia/en/8/8e/Al_Ahly_SC_logo.png" },
+      { names:["zamalek","الزمالك"], url:"https://upload.wikimedia.org/wikipedia/en/6/6c/Zamalek_SC_logo.png" },
+      { names:["usm alger","اتحاد العاصمة","اتحاد الجزائر"], url:"https://assets.football-logos.cc/logos/algeria/256x256/usm-alger.4c9c7b23.png" },
+      { names:["js kabylie","شبيبة القبائل"], url:"https://assets.football-logos.cc/logos/algeria/256x256/js-kabylie.91d5e9b3.png" }
     ];
     const normalizeClubName = value => String(value || "").toLowerCase().normalize("NFKD")
       .replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/[أإآٱ]/g,"ا")
@@ -389,7 +412,7 @@ function renderHomepageResults() {
       } else if (club) {
         const crest = document.createElement("img");
         crest.className = "broadcast-crest-img";
-        if (club.names.some(alias => normalizeClubName(alias) === "bayernmunich")) crest.classList.add("broadcast-crest-bayern");
+        if (normalizeClubName(name).includes("bayern")) crest.classList.add("broadcast-crest-bayern");
         crest.src = club.url;
         crest.alt = "شعار " + name;
         crest.loading = "lazy";
@@ -412,35 +435,21 @@ function renderHomepageResults() {
       team.appendChild(label);
       return team;
     };
-    const fallbackClubCrests = [
-      { name:"Real Madrid", url:"https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg" },
-      { name:"Barcelona", url:"https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg" },
-      { name:"Manchester United", url:"https://upload.wikimedia.org/wikipedia/en/7/7a/Manchester_United_FC_crest.svg" },
-      { name:"Liverpool", url:"https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg" },
-      { name:"Manchester City", url:"https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg" },
-      { name:"Arsenal", url:"https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg" },
-      { name:"Chelsea", url:"https://upload.wikimedia.org/wikipedia/en/c/cc/Chelsea_FC.svg" },
-      { name:"Tottenham", url:"https://upload.wikimedia.org/wikipedia/en/b/b4/Tottenham_Hotspur.svg" },
-      { name:"Bayern Munich", url:"https://upload.wikimedia.org/wikipedia/commons/8/8d/FC_Bayern_M%C3%BCnchen_logo_%282024%29.svg" },
-      { name:"Borussia Dortmund", url:"https://upload.wikimedia.org/wikipedia/commons/6/67/Borussia_Dortmund_logo.svg" },
-      { name:"Paris Saint-Germain", url:"https://upload.wikimedia.org/wikipedia/en/a/a7/Paris_Saint-Germain_F.C..svg" },
-      { name:"Juventus", url:"https://upload.wikimedia.org/wikipedia/commons/1/15/Juventus_FC_2017_logo.svg" },
-      { name:"Inter Milan", url:"https://upload.wikimedia.org/wikipedia/commons/0/05/FC_Internazionale_Milano_2021.svg" },
-      { name:"AC Milan", url:"https://upload.wikimedia.org/wikipedia/commons/d/d0/Logo_of_AC_Milan.svg" },
-      { name:"Atletico Madrid", url:"https://upload.wikimedia.org/wikipedia/en/f/f4/Atletico_Madrid_2017_logo.svg" },
-      { name:"Ajax", url:"https://upload.wikimedia.org/wikipedia/en/7/79/Ajax_Amsterdam.svg" }
-    ];
     const makeFallbackCrest = (teamName) => {
-      const name = normalizeClubName(teamName);
-      let hash = 0;
-      for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-      const selected = fallbackClubCrests[hash % fallbackClubCrests.length];
-      const crest = document.createElement("img");
-      crest.className = "broadcast-crest-img";
-      crest.src = selected.url;
-      crest.alt = "شعار " + selected.name;
-      crest.loading = "lazy";
-      crest.referrerPolicy = "no-referrer";
+      const normalized = String(teamName || "").trim();
+      let hash = 2166136261;
+      for (let i = 0; i < normalized.length; i++) hash = Math.imul(hash ^ normalized.charCodeAt(i), 16777619) >>> 0;
+      const palettes = [["#123b70","#e9c46a"],["#8b1e2d","#f3d7a2"],["#075b4b","#f2f5e9"],["#33256f","#e7b94e"],["#202a44","#e65d45"],["#8a4c16","#f6e4bd"],["#12647a","#f2f2f2"],["#4b275f","#d6a7e8"]];
+      const [main,accent] = palettes[hash % palettes.length];
+      const initials = normalized.replace(/[^\p{L}\p{N} ]/gu," ").trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]||"").join("").toUpperCase() || "FC";
+      const stripe = hash % 3;
+      const stripes = stripe===0 ? '<path d="M25 25h12v42H25zm28 0h12v42H53z" fill="'+accent+'" opacity=".9"/>' : stripe===1 ? '<path d="M25 25l42 42h-14L25 39zM67 25L25 67V53l28-28z" fill="'+accent+'" opacity=".75"/>' : '<path d="M25 35h42v8H25zm0 17h42v8H25z" fill="'+accent+'" opacity=".8"/>';
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 104"><path d="M8 8h76v48c0 21-16 34-38 43C24 90 8 77 8 56z" fill="'+main+'" stroke="'+accent+'" stroke-width="5"/><path d="M17 17h58v39c0 17-12 27-29 35-17-8-29-18-29-35z" fill="none" stroke="'+accent+'" stroke-width="2"/>'+stripes+'<circle cx="46" cy="45" r="17" fill="'+main+'" stroke="'+accent+'" stroke-width="2"/><text x="46" y="51" text-anchor="middle" font-family="Arial,sans-serif" font-size="'+(initials.length>1?13:18)+'" font-weight="900" fill="#fff">'+initials+'</text><path d="M28 75h36" stroke="'+accent+'" stroke-width="3" stroke-linecap="round"/></svg>';
+      const crest = document.createElement("div");
+      crest.className = "broadcast-crest broadcast-crest-random";
+      crest.setAttribute("role","img");
+      crest.setAttribute("aria-label","شعار افتراضي لفريق "+normalized);
+      crest.style.width="58px";crest.style.height="64px";crest.style.padding="0";crest.style.border="0";crest.innerHTML=svg;
       return crest;
     };
     // Resolve names from either booking records or published results.
