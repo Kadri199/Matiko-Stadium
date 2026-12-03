@@ -21,7 +21,7 @@ async function markAllAdminNotificationsRead(){
   if(button){button.disabled=true;button.textContent="جارٍ إخفاء الإشعارات...";}
   try{
     const snapshot=await getDocs(query(collection(db,"notifications"),where("userUid","==",OWNER_UID)));
-    const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()));
+    const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID);
     for(let i=0;i<unread.length;i+=450){
       const batch=writeBatch(db);
       unread.slice(i,i+450).forEach(item=>{
@@ -68,7 +68,7 @@ function watchAdminNotifications(){
     }
     if(bulkButton){
       bulkButton.textContent="إخفاء كل الإشعارات";
-      bulkButton.hidden=items.length===0;
+      bulkButton.hidden=false;
     }
     host.innerHTML="";
     if(!items.length){host.innerHTML='<div class="empty-state">لا توجد إشعارات جديدة حالياً.</div>';return;}
