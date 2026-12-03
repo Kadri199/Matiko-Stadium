@@ -49,11 +49,14 @@ function watchAdminNotifications(){
   adminNotificationsUnsubscribe=onSnapshot(query(collection(db,"notifications"),where("userUid","==",OWNER_UID)),snapshot=>{
     const host=$("adminNotificationsList");
     if(!host)return;
+    // Show every notification that has not explicitly been hidden, including
+    // older records already marked read by the previous implementation.
     const items=snapshot.docs
-      .filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()))
+      .filter(item=>item.data().userUid===OWNER_UID&&!item.data().hiddenAt)
       .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+    const unreadCount=items.filter(item=>!notificationIsRead(item.data())).length;
     const count=$("adminNotificationCount");
-    if(count)count.textContent=items.length+" غير مقروء";
+    if(count)count.textContent=unreadCount+" غير مقروء";
     let bulkButton=$("markAllAdminNotificationsRead");
     if(!bulkButton){
       const heading=document.querySelector(".admin-notifications-heading");
