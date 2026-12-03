@@ -558,35 +558,57 @@ function makePublicSnapshot(rows) {
 }
 
 async function loadPublicHomepageData() {
+  // Supabase is preferred for public content. If a table returns no visible
+  // rows (for example because its public read policy is misconfigured), use
+  // Firestore for that section rather than displaying an empty section.
+  let results = [], news = [], aboutRows = [];
+  let supabaseFailed = false;
   try {
-    const [results, news, aboutRows] = await Promise.all([
+    [results, news, aboutRows] = await Promise.all([
       readPublicRows("public_results"),
       readPublicRows("public_news"),
       readPublicRows("stadium_info")
     ]);
-    latestResultsSnapshot = makePublicSnapshot(results);
+  } catch (error) {
+    supabaseFailed = true;
+    console.warn("Supabase public read failed; using Firestore:", error);
+  }
+
+  try {
+    const needsResultsFallback = supabaseFailed || !results.length;
+    const needsNewsFallback = supabaseFailed || !news.length;
+    const needsAboutFallback = supabaseFailed || !aboutRows.some(row => row.id === "about");
+    const [resultsSnap, newsSnap, aboutSnap] = await Promise.all([
+      needsResultsFallback ? getDocs(collection(db, "results")) : Promise.resolve(null),
+      needsNewsFallback ? getDocs(collection(db, "news")) : Promise.resolve(null),
+      needsAboutFallback ? getDoc(doc(db, "settings", "about")) : Promise.resolve(null)
+    ]);
+
+    latestResultsSnapshot = needsResultsFallback
+      ? resultsSnap
+      : makePublicSnapshot(results);
     renderHomepageResults();
-    renderHomepageNews(makePublicSnapshot(news));
-    const about = aboutRows.find(row => row.id === "about")?.data || {};
+
+    renderHomepageNews(needsNewsFallback
+      ? newsSnap
+      : makePublicSnapshot(news));
+
+    const about = needsAboutFallback
+      ? (aboutSnap.exists() ? aboutSnap.data() : {})
+      : (aboutRows.find(row => row.id === "about")?.data || {});
     renderStadiumInformation(about);
-    console.info("Homepage public content loaded from Supabase.");
-  } catch (supabaseError) {
-    console.warn("Supabase public read failed; falling back to Firestore:", supabaseError);
-    try {
-      const [resultsSnap, newsSnap, aboutSnap] = await Promise.all([
-        getDocs(collection(db, "results")),
-        getDocs(collection(db, "news")),
-        getDoc(doc(db, "settings", "about"))
-      ]);
-      latestResultsSnapshot = resultsSnap;
-      renderHomepageResults();
-      renderHomepageNews(newsSnap);
-      renderStadiumInformation(aboutSnap.exists() ? aboutSnap.data() : {});
-    } catch (firestoreError) {
-      console.error("Could not load public homepage content:", firestoreError);
-      $("resultsList").innerHTML = '<article class="result-card"><div class="result-date">تعذر تحميل النتائج</div><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
-      $("newsList").innerHTML = '<article class="news-placeholder"><span>📰</span><h3>تعذر تحميل الأخبار</h3><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
-    }
+
+    console.info("Homepage public content loaded.", {
+      resultsSource: needsResultsFallback ? "Firestore" : "Supabase",
+      resultsCount: latestResultsSnapshot?.size ?? latestResultsSnapshot?.docs?.length ?? 0,
+      newsSource: needsNewsFallback ? "Firestore" : "Supabase",
+      newsCount: needsNewsFallback ? newsSnap.size : news.length,
+      aboutSource: needsAboutFallback ? "Firestore" : "Supabase"
+    });
+  } catch (error) {
+    console.error("Could not load public homepage content from either source:", error);
+    $("resultsList").innerHTML = '<article class="result-card"><div class="result-date">تعذر تحميل النتائج</div><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
+    $("newsList").innerHTML = '<article class="news-placeholder"><span>📰</span><h3>تعذر تحميل الأخبار</h3><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
   }
 }
 
