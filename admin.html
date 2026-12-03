@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=notification-buttons-visible-20261203">
+  <link rel="stylesheet" href="admin.css?v=notifications-below-stats-20261203">
 </head>
 <body>
   <header class="admin-header">
@@ -34,13 +34,14 @@
       <div id="dashboard" class="hidden">
         <section class="panel active" id="panel-overview">
           <div class="page-heading"><div><span class="eyebrow">مرحباً بك</span><h1>لوحة التحكم</h1><p>من هنا يمكنك إدارة محتوى الملعب ومتابعة نشاطه.</p></div><span class="secure">🔒 دخول المالك فقط</span></div>
-          <section class="admin-notifications-section"><div class="admin-notifications-heading"><h2>إشعارات الإدارة</h2><span id="adminNotificationCount">0 غير مقروء</span></div>
-            <div class="push-activation"><button type="button" id="activateAdminNotifications" class="btn btn-primary">🔔 تفعيل إشعارات الإدارة</button><p id="adminPushActivationMessage" class="message" role="status"></p></div><div id="adminNotificationsList" class="admin-notifications-list"><div class="empty-state">جارٍ تحميل الإشعارات...</div></div></section>
+
           <div class="stats-grid">
             <article class="stat-card"><span>حسابات الفرق</span><b id="userCount">—</b></article>
             <article class="stat-card"><span>النتائج المنشورة</span><b id="resultCount">—</b></article>
             <article class="stat-card"><span>الأخبار المنشورة</span><b id="newsCount">—</b></article>
           </div>
+          <section class="admin-notifications-section"><div class="admin-notifications-heading"><h2>إشعارات الإدارة</h2><span id="adminNotificationCount">0 غير مقروء</span></div>
+            <div class="push-activation"><button type="button" id="activateAdminNotifications" class="btn btn-primary">🔔 تفعيل إشعارات الإدارة</button><p id="adminPushActivationMessage" class="message" role="status"></p></div><div id="adminNotificationsList" class="admin-notifications-list"><div class="empty-state">جارٍ تحميل الإشعارات...</div></div></section>
           <div class="welcome-card"><h2>إدارة الملعب الجواري أولاد مبارك</h2><p>ابدأ بإضافة النتائج والأخبار وتحديث معلومات الملعب. ستُفعّل إدارة الحجوزات والتحديات بعد تجهيز آلية الطلبات والموافقة.</p></div>
         </section>
         <section class="panel" id="panel-schedule">
@@ -106,6 +107,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="admin.js?v=read-notifications-cleanup-20261203"></script>
+  <script type="module" src="admin.js?v=notifications-below-stats-20261203"></script>
 </body>
 </html>
