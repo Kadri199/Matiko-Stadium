@@ -28,7 +28,7 @@ async function markAllAdminNotificationsRead(){
         const deleteAfter=new Date(Date.now()+(10+Math.random()*10)*24*60*60*1000);
         batch.update(item.ref,{
           read:true,isRead:true,seen:true,status:"read",
-          readAt:serverTimestamp(),hiddenAt:serverTimestamp(),deleteAfter
+          readAt:serverTimestamp(),hidden:true,hiddenAt:new Date(),deleteAfter
         });
       });
       await batch.commit();
@@ -52,7 +52,7 @@ function watchAdminNotifications(){
     // Show every notification that has not explicitly been hidden, including
     // older records already marked read by the previous implementation.
     const items=snapshot.docs
-      .filter(item=>item.data().userUid===OWNER_UID&&!item.data().hiddenAt)
+      .filter(item=>item.data().userUid===OWNER_UID&&item.data().hidden!==true&&!item.data().hiddenAt)
       .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
     const unreadCount=items.filter(item=>!notificationIsRead(item.data())).length;
     const count=$("adminNotificationCount");
