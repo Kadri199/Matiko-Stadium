@@ -18,19 +18,21 @@ function message(id, text, error=false) {
 let adminNotificationsUnsubscribe=null;
 async function markAllAdminNotificationsRead(){
   const button=$("markAllAdminNotificationsRead");
-  if(button){button.disabled=true;button.textContent="جارٍ التحديث...";}
+  if(button){button.disabled=true;button.textContent="جارٍ إخفاء الإشعارات...";}
   try{
     const snapshot=await getDocs(query(collection(db,"notifications"),where("userUid","==",OWNER_UID)));
     const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()));
     for(let i=0;i<unread.length;i+=450){
       const batch=writeBatch(db);
-      unread.slice(i,i+450).forEach(item=>batch.update(item.ref,{read:true}));
+      unread.slice(i,i+450).forEach(item=>batch.update(item.ref,{
+        read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()
+      }));
       await batch.commit();
     }
-    if(button)button.textContent="تمت قراءة الكل";
+    if(button)button.textContent="تم إخفاء الإشعارات";
   }catch(error){
-    console.error("Mark all admin notifications read failed:",error);
-    if(button)button.textContent="تعذر التحديث، حاول مجدداً";
+    console.error("Hide all admin notifications failed:",error);
+    if(button)button.textContent="تعذر الإخفاء — تحقق من صلاحيات Firestore";
   }finally{
     if(button)button.disabled=false;
   }
@@ -56,12 +58,14 @@ function watchAdminNotifications(){
         bulkButton.id="markAllAdminNotificationsRead";
         bulkButton.type="button";
         bulkButton.className="btn btn-ghost";
-        bulkButton.textContent="تمت قراءة الكل";
         bulkButton.addEventListener("click",markAllAdminNotificationsRead);
         heading.append(bulkButton);
       }
     }
-    if(bulkButton)bulkButton.hidden=items.length===0;
+    if(bulkButton){
+      bulkButton.textContent="إخفاء كل الإشعارات";
+      bulkButton.hidden=items.length===0;
+    }
     host.innerHTML="";
     if(!items.length){host.innerHTML='<div class="empty-state">لا توجد إشعارات جديدة حالياً.</div>';return;}
     items.slice(0,40).forEach(item=>{
@@ -71,13 +75,20 @@ function watchAdminNotifications(){
       title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"";
       date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
       content.append(title,body,date);card.append(content);
-      const mark=document.createElement("button");mark.type="button";mark.className="btn btn-ghost";mark.textContent="تم القراءة";
-      mark.addEventListener("click",async()=>{
-        mark.disabled=true;
-        try{await updateDoc(doc(db,"notifications",item.id),{read:true});}
-        catch(error){mark.disabled=false;console.error("Mark admin notification read failed:",error);}
+      const hide=document.createElement("button");
+      hide.type="button";hide.className="btn btn-ghost";hide.textContent="إخفاء";
+      hide.addEventListener("click",async()=>{
+        hide.disabled=true;hide.textContent="جارٍ الإخفاء...";
+        try{
+          await updateDoc(doc(db,"notifications",item.id),{
+            read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()
+          });
+        }catch(error){
+          console.error("Hide admin notification failed:",error);
+          hide.disabled=false;hide.textContent="تعذر الإخفاء";
+        }
       });
-      card.append(mark);
+      card.append(hide);
       host.append(card);
     });
   },error=>console.error("Admin notifications listener failed:",error));
