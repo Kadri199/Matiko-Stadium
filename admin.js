@@ -269,6 +269,7 @@ async function syncPublicTeamDirectory(){
     // Backfill names-only public directory entries for older team accounts.
     for(const d of teams){
       setDoc(doc(db,"teamDirectory",d.id),{fullName:String(d.data().fullName).trim(),updatedAt:serverTimestamp()},{merge:true})
+        .then(()=>mirrorPublicRow("public_teams",d.id,{fullName:String(d.data().fullName).trim()}))
         .catch(error=>console.warn("Team directory mirror was not updated:",error));
     }
     return adminUsersCache.length;
@@ -495,7 +496,7 @@ function renderRecords(target, docs, type) {
             changes.score2=Number(entered.score2);
           }
           await updateDoc(doc(db,item.sourceCollection||"results",item.id),changes);
-          if ((item.sourceCollection||"results")==="results") await mirrorPublicRow("public_results",item.id,{...d,...changes,_upcoming:false});
+          if ((item.sourceCollection||"results")==="results") { try{await mirrorPublicRow("public_results",item.id,{...d,...changes,_upcoming:false});}catch(syncError){console.warn("Result saved in Firestore but Supabase mirror failed:",syncError);} }
           await loadAll();
           message("resultMessage","تم حفظ تعديلات المباراة بنجاح.");
         }catch(error){
@@ -515,11 +516,11 @@ function renderRecords(target, docs, type) {
             deleteDoc(doc(db,"users",item.id)),
             deleteDoc(doc(db,"teamDirectory",item.id))
           ]);
+          try{await deletePublicRow("public_teams",item.id);}catch(syncError){console.warn("Team removed in Firestore but Supabase cleanup failed:",syncError);}
           adminDirectorySyncPromise=null;
         }else{
           await deleteDoc(doc(db,type,item.id));
-          if(type==="news") await deletePublicRow("public_news",item.id);
-          if(type==="results") await deletePublicRow("public_results",item.id);
+          if(type==="news"||type==="results"){try{await deletePublicRow(type==="news"?"public_news":"public_results",item.id);}catch(syncError){console.warn("Firestore delete succeeded but Supabase cleanup failed:",syncError);}}
         }
         await loadAll();
         if(type==="users"){
@@ -1072,7 +1073,7 @@ $("newsForm").addEventListener("submit",async e=>{
     const newsBodyValue=$("newsBody").value.trim();
     const newsData={title:newsTitleValue,body:newsBodyValue,imageUrl,videoUrl,videoType,videoOrientation,createdAt:new Date().toISOString()};
     const newsRef=await addDoc(collection(db,"news"),{...newsData,createdAt:serverTimestamp()});
-    await mirrorPublicRow("public_news",newsRef.id,newsData);
+    try{await mirrorPublicRow("public_news",newsRef.id,newsData);}catch(syncError){console.warn("News published in Firestore but Supabase mirror failed:",syncError);}
 
     // Notify every registered team. The existing push sender will also deliver
     // these notification documents to teams with a registered Android device.
@@ -1111,7 +1112,7 @@ $("aboutForm").addEventListener("submit",async e=>{
     const aboutData={description:$("aboutDescription").value.trim(),location:$("aboutLocation").value.trim(),
       phone:$("aboutPhone").value.trim(),facebookGroup:$("aboutFacebook").value.trim(),googleMapsUrl:$("aboutGoogleMaps").value.trim(),updatedAt:new Date().toISOString()};
     await setDoc(doc(db,"settings","about"),{...aboutData,updatedAt:serverTimestamp()});
-    await mirrorPublicRow("stadium_info","about",aboutData);
+    try{await mirrorPublicRow("stadium_info","about",aboutData);}catch(syncError){console.warn("Stadium info saved in Firestore but Supabase mirror failed:",syncError);}
     message("aboutMessage","تم حفظ معلومات الملعب.");
   }catch(err){message("aboutMessage",err.message,true);}
 });
