@@ -36,8 +36,9 @@ async function main() {
     for (const notificationDoc of snapshot.docs) {
       const data = notificationDoc.data();
       scanned++;
-      // Only remove admin notifications explicitly hidden through the admin UI.
-      if (data.userUid === OWNER_UID && data.hiddenAt && data.deleteAfter) {
+      // Remove admin notifications after their scheduled retention period.
+      // Also clean up older notifications that used the previous hide fields.
+      if (data.userUid === OWNER_UID && data.deleteAfter && (data.read === true || data.hiddenAt)) {
         batch.delete(notificationDoc.ref);
         pageDeletes++;
       }
