@@ -31,3 +31,9 @@ export async function deletePublicRow(table, id) {
   const { error } = await getSupabase().from(table).delete().eq("id", String(id));
   if (error) throw new Error("Supabase " + table + ": " + error.message);
 }
+
+export async function readPublicRows(table) {
+  const { data, error } = await getSupabase().from(table).select("id,data");
+  if (error) throw new Error("Supabase " + table + ": " + error.message);
+  return (data || []).map(row => ({ id: row.id, data: row.data || {} }));
+}
