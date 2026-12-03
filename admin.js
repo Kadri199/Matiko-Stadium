@@ -16,31 +16,6 @@ function message(id, text, error=false) {
 }
 
 let adminNotificationsUnsubscribe=null;
-async function markAllAdminNotificationsRead(){
-  const button=$("markAllAdminNotificationsRead");
-  if(button){button.disabled=true;button.textContent="جارٍ إخفاء الإشعارات...";}
-  try{
-    const snapshot=await getDocs(query(collection(db,"notifications"),where("userUid","==",OWNER_UID)));
-    const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID);
-    for(let i=0;i<unread.length;i+=450){
-      const batch=writeBatch(db);
-      unread.slice(i,i+450).forEach(item=>{
-        const deleteAfter=new Date(Date.now()+(10+Math.random()*10)*24*60*60*1000);
-        batch.update(item.ref,{
-          read:true,isRead:true,seen:true,status:"read",
-          readAt:serverTimestamp(),hidden:true,hiddenAt:new Date(),deleteAfter
-        });
-      });
-      await batch.commit();
-    }
-    if(button)button.textContent="تم إخفاء الإشعارات";
-  }catch(error){
-    console.error("Hide all admin notifications failed:",error);
-    if(button)button.textContent="تعذر الإخفاء — تحقق من صلاحيات Firestore";
-  }finally{
-    if(button)button.disabled=false;
-  }
-}
 function notificationIsRead(data){
   return data.read===true||data.isRead===true||data.seen===true||data.status==="read";
 }
@@ -52,27 +27,11 @@ function watchAdminNotifications(){
     // Show every notification that has not explicitly been hidden, including
     // older records already marked read by the previous implementation.
     const items=snapshot.docs
-      .filter(item=>item.data().userUid===OWNER_UID&&item.data().hidden!==true&&!item.data().hiddenAt)
+      .filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()))
       .sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
     const unreadCount=items.filter(item=>!notificationIsRead(item.data())).length;
     const count=$("adminNotificationCount");
     if(count)count.textContent=unreadCount+" غير مقروء";
-    let bulkButton=$("markAllAdminNotificationsRead");
-    if(!bulkButton){
-      const heading=document.querySelector(".admin-notifications-heading");
-      if(heading){
-        bulkButton=document.createElement("button");
-        bulkButton.id="markAllAdminNotificationsRead";
-        bulkButton.type="button";
-        bulkButton.className="btn btn-ghost";
-        bulkButton.addEventListener("click",markAllAdminNotificationsRead);
-        heading.append(bulkButton);
-      }
-    }
-    if(bulkButton){
-      bulkButton.textContent="إخفاء كل الإشعارات";
-      bulkButton.hidden=false;
-    }
     host.innerHTML="";
     if(!items.length){host.innerHTML='<div class="empty-state">لا توجد إشعارات جديدة حالياً.</div>';return;}
     items.slice(0,40).forEach(item=>{
@@ -82,22 +41,22 @@ function watchAdminNotifications(){
       title.textContent=d.title||"إشعار جديد";body.textContent=d.body||"";
       date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";
       content.append(title,body,date);card.append(content);
-      const hide=document.createElement("button");
-      hide.type="button";hide.className="btn btn-ghost";hide.textContent="إخفاء";
-      hide.addEventListener("click",async()=>{
-        hide.disabled=true;hide.textContent="جارٍ الإخفاء...";
+      const readButton=document.createElement("button");
+      readButton.type="button";readButton.className="btn btn-ghost";readButton.textContent="تمت القراءة";
+      readButton.addEventListener("click",async()=>{
+        readButton.disabled=true;readButton.textContent="جارٍ الحفظ...";
         try{
           await updateDoc(doc(db,"notifications",item.id),{
             read:true,isRead:true,seen:true,status:"read",
-            readAt:serverTimestamp(),hidden:true,hiddenAt:new Date(),
+            readAt:serverTimestamp(),
             deleteAfter:new Date(Date.now()+(10+Math.random()*10)*24*60*60*1000)
           });
         }catch(error){
-          console.error("Hide admin notification failed:",error);
-          hide.disabled=false;hide.textContent="تعذر الإخفاء";
+          console.error("Mark admin notification as read failed:",error);
+          readButton.disabled=false;readButton.textContent="تعذر الحفظ";
         }
       });
-      card.append(hide);
+      card.append(readButton);
       host.append(card);
     });
   },error=>console.error("Admin notifications listener failed:",error));
