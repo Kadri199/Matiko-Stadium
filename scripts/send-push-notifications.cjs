@@ -26,7 +26,28 @@ const stats = {
   fcmErrors: {}
 };
 
+// Reuse a recipient's token read for every notification sent to that recipient
+// during this run. This avoids repeated Firestore reads for active teams.
+const recipientTokenCache = new Map();
+const processedNotificationIds = new Set();
+
+async function getRecipientTokens(uid) {
+  if (!recipientTokenCache.has(uid)) {
+    const snapshot = await db.collection("users").doc(uid)
+      .collection("deviceTokens").get();
+    recipientTokenCache.set(uid, snapshot.docs.map(tokenDoc => ({
+      id: tokenDoc.id,
+      ref: tokenDoc.ref,
+      token: String(tokenDoc.data().token || tokenDoc.id)
+    })).filter(item => item.token));
+  }
+  return recipientTokenCache.get(uid);
+}
+
 async function processNotification(notificationDoc) {
+  if (processedNotificationIds.has(notificationDoc.id)) return;
+  processedNotificationIds.add(notificationDoc.id);
+
   const notification = notificationDoc.data();
   if (notification.pushSentAt || notification.pushSkippedAt) return;
 
@@ -56,11 +77,7 @@ async function processNotification(notificationDoc) {
     return;
   }
 
-  const tokenSnapshot = await db.collection("users").doc(uid)
-    .collection("deviceTokens").get();
-  const tokens = tokenSnapshot.docs
-    .map(tokenDoc => ({ id: tokenDoc.id, token: String(tokenDoc.data().token || tokenDoc.id) }))
-    .filter(item => item.token);
+  const tokens = await getRecipientTokens(uid);
 
   if (!tokens.length) {
     await notificationDoc.ref.update({
@@ -99,8 +116,11 @@ async function processNotification(notificationDoc) {
       const code = String(result.error && result.error.code || "unknown");
       stats.fcmErrors[code] = (stats.fcmErrors[code] || 0) + 1;
       if (invalidCodes.has(code)) {
-        const tokenDoc = tokenSnapshot.docs.find(item => item.id === tokens[index].id);
-        if (tokenDoc) deletions.push(tokenDoc.ref.delete());
+        const token = tokens[index];
+        if (token) {
+          deletions.push(token.ref.delete());
+          recipientTokenCache.set(uid, tokens.filter(item => item.id !== token.id));
+        }
       }
     }
   });
