@@ -618,7 +618,7 @@ function renderStadiumInformation(data) {
   const mapLink = $("aboutGoogleMapsHome");
   if (mapLink) {
     let mapUrl = String(data.googleMapsUrl || "").trim();
-    if (mapUrl && !/^https?:\\/\\//i.test(mapUrl)) mapUrl = "https://" + mapUrl;
+    if (mapUrl && !/^https?:\/\//i.test(mapUrl)) mapUrl = "https://" + mapUrl;
     try {
       const parsedMapUrl = mapUrl ? new URL(mapUrl) : null;
       if (parsedMapUrl && (parsedMapUrl.protocol === "https:" || parsedMapUrl.protocol === "http:")) {
