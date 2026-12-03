@@ -13,7 +13,10 @@ let ownerReady = false;
 const normalizeBookingValue = value => String(value || "").trim().replace(/[–—−]/g,"-").replace(/\s+/g,"");
 
 function message(id, text, error=false) {
-  const el=$(id); el.textContent=text; el.style.color=error?"#a34d43":"#16704d";
+  const el=$(id);
+  if(!el){console.warn(`Message target #${id} was not found:`,text);return;}
+  el.textContent=text;
+  el.style.color=error?"#a34d43":"#16704d";
 }
 
 let adminNotificationsUnsubscribe=null;
