@@ -543,8 +543,10 @@ function renderHomepageResults() {
 function makePublicSnapshot(rows) {
   const docs = rows.map(row => {
     const data = { ...(row.data || {}) };
-    if (typeof data.createdAt === "string") {
-      const date = new Date(data.createdAt);
+    if (typeof data.createdAt === "string" || (data.createdAt && typeof data.createdAt.seconds === "number")) {
+      const date = typeof data.createdAt === "string"
+        ? new Date(data.createdAt)
+        : new Date(data.createdAt.seconds * 1000);
       if (!Number.isNaN(date.getTime())) {
         const seconds = Math.floor(date.getTime() / 1000);
         data.createdAt = { seconds, toDate: () => new Date(date.getTime()) };
