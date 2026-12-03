@@ -24,9 +24,13 @@ async function markAllAdminNotificationsRead(){
     const unread=snapshot.docs.filter(item=>item.data().userUid===OWNER_UID&&!notificationIsRead(item.data()));
     for(let i=0;i<unread.length;i+=450){
       const batch=writeBatch(db);
-      unread.slice(i,i+450).forEach(item=>batch.update(item.ref,{
-        read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()
-      }));
+      unread.slice(i,i+450).forEach(item=>{
+        const deleteAfter=new Date(Date.now()+(10+Math.random()*10)*24*60*60*1000);
+        batch.update(item.ref,{
+          read:true,isRead:true,seen:true,status:"read",
+          readAt:serverTimestamp(),hiddenAt:serverTimestamp(),deleteAfter
+        });
+      });
       await batch.commit();
     }
     if(button)button.textContent="تم إخفاء الإشعارات";
@@ -81,7 +85,9 @@ function watchAdminNotifications(){
         hide.disabled=true;hide.textContent="جارٍ الإخفاء...";
         try{
           await updateDoc(doc(db,"notifications",item.id),{
-            read:true,isRead:true,seen:true,status:"read",readAt:serverTimestamp()
+            read:true,isRead:true,seen:true,status:"read",
+            readAt:serverTimestamp(),hiddenAt:serverTimestamp(),
+            deleteAfter:new Date(Date.now()+(10+Math.random()*10)*24*60*60*1000)
           });
         }catch(error){
           console.error("Hide admin notification failed:",error);
