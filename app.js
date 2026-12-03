@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { readPublicRows } from "./supabase.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -6,7 +7,7 @@ import {
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
-  doc, getDoc, setDoc, collection, addDoc, deleteDoc, serverTimestamp, onSnapshot, query, where
+  doc, getDoc, getDocs, setDoc, collection, addDoc, deleteDoc, serverTimestamp, onSnapshot, query, where
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
@@ -539,28 +540,61 @@ function renderHomepageResults() {
   });
 }
 
-onSnapshot(collection(db, "results"), snapshot => {
-  latestResultsSnapshot=snapshot;
-  renderHomepageResults();
-}, error => {
-  console.error("Could not load homepage results:", error);
-  $("resultsList").innerHTML = '<article class="result-card"><div class="result-date">تعذر تحميل النتائج</div><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
-});
-// Homepage results reuse the approved-bookings snapshot loaded above.
+function makePublicSnapshot(rows) {
+  const docs = rows.map(row => {
+    const data = { ...(row.data || {}) };
+    if (typeof data.createdAt === "string") {
+      const date = new Date(data.createdAt);
+      if (!Number.isNaN(date.getTime())) {
+        const seconds = Math.floor(date.getTime() / 1000);
+        data.createdAt = { seconds, toDate: () => new Date(date.getTime()) };
+      }
+    }
+    return { id: row.id, data: () => data };
+  });
+  return { docs, size: docs.length, empty: docs.length === 0 };
+}
 
-onSnapshot(collection(db, "news"), renderHomepageNews, error => {
-  console.error("Could not load homepage news:", error);
-  $("newsList").innerHTML = '<article class="news-placeholder"><span>📰</span><h3>تعذر تحميل الأخبار</h3><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
-});
+async function loadPublicHomepageData() {
+  try {
+    const [results, news, aboutRows] = await Promise.all([
+      readPublicRows("public_results"),
+      readPublicRows("public_news"),
+      readPublicRows("stadium_info")
+    ]);
+    latestResultsSnapshot = makePublicSnapshot(results);
+    renderHomepageResults();
+    renderHomepageNews(makePublicSnapshot(news));
+    const about = aboutRows.find(row => row.id === "about")?.data || {};
+    renderStadiumInformation(about);
+    console.info("Homepage public content loaded from Supabase.");
+  } catch (supabaseError) {
+    console.warn("Supabase public read failed; falling back to Firestore:", supabaseError);
+    try {
+      const [resultsSnap, newsSnap, aboutSnap] = await Promise.all([
+        getDocs(collection(db, "results")),
+        getDocs(collection(db, "news")),
+        getDoc(doc(db, "settings", "about"))
+      ]);
+      latestResultsSnapshot = resultsSnap;
+      renderHomepageResults();
+      renderHomepageNews(newsSnap);
+      renderStadiumInformation(aboutSnap.exists() ? aboutSnap.data() : {});
+    } catch (firestoreError) {
+      console.error("Could not load public homepage content:", firestoreError);
+      $("resultsList").innerHTML = '<article class="result-card"><div class="result-date">تعذر تحميل النتائج</div><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
+      $("newsList").innerHTML = '<article class="news-placeholder"><span>📰</span><h3>تعذر تحميل الأخبار</h3><p>يرجى تحديث الصفحة لاحقاً.</p></article>';
+    }
+  }
+}
 
-onSnapshot(doc(db, "settings", "about"), snapshot => {
-  const data = snapshot.exists() ? snapshot.data() : {};
+function renderStadiumInformation(data) {
   const description = $("aboutDescriptionHome");
   const contact = $("aboutContactHome");
   const mapLink = $("aboutGoogleMapsHome");
   if (mapLink) {
     let mapUrl = String(data.googleMapsUrl || "").trim();
-    if (mapUrl && !/^https?:\/\//i.test(mapUrl)) mapUrl = "https://" + mapUrl;
+    if (mapUrl && !/^https?:\\/\\//i.test(mapUrl)) mapUrl = "https://" + mapUrl;
     try {
       const parsedMapUrl = mapUrl ? new URL(mapUrl) : null;
       if (parsedMapUrl && (parsedMapUrl.protocol === "https:" || parsedMapUrl.protocol === "http:")) {
@@ -583,7 +617,6 @@ onSnapshot(doc(db, "settings", "about"), snapshot => {
       mapLink.style.display = "none";
     }
   }
-
   if (description && data.description) description.textContent = data.description;
   if (contact) {
     contact.replaceChildren();
@@ -596,7 +629,7 @@ onSnapshot(doc(db, "settings", "about"), snapshot => {
     if (data.phone && String(data.phone).trim()) {
       const phoneItem = document.createElement("a");
       phoneItem.className = "about-contact-item";
-      phoneItem.href = "tel:" + String(data.phone).trim().replace(/[^+\d]/g, "");
+      phoneItem.href = "tel:" + String(data.phone).trim().replace(/[^+\\d]/g, "");
       phoneItem.textContent = "📞 " + String(data.phone).trim();
       phoneItem.setAttribute("aria-label", "اتصل بالملعب هاتفياً");
       contact.appendChild(phoneItem);
@@ -605,7 +638,7 @@ onSnapshot(doc(db, "settings", "about"), snapshot => {
       const facebookItem = document.createElement("a");
       facebookItem.className = "about-contact-item";
       let groupUrl = String(data.facebookGroup).trim();
-      if (!/^https?:\/\//i.test(groupUrl)) groupUrl = "https://" + groupUrl;
+      if (!/^https?:\\/\\//i.test(groupUrl)) groupUrl = "https://" + groupUrl;
       facebookItem.href = groupUrl;
       facebookItem.target = "_blank";
       facebookItem.rel = "noopener noreferrer";
@@ -614,9 +647,9 @@ onSnapshot(doc(db, "settings", "about"), snapshot => {
     }
     contact.classList.toggle("hidden", !contact.children.length);
   }
-}, error => {
-  console.error("Could not load stadium information:", error);
-});
+}
+
+loadPublicHomepageData();
 
 onSnapshot(query(collection(db, "challenges"), where("status", "==", "open")), renderHomepageChallenges, error => {
   console.error("Could not load homepage challenges:", error);
