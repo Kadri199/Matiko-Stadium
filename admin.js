@@ -89,7 +89,7 @@ function watchAdminNotifications(){
         try{
           await updateDoc(doc(db,"notifications",item.id),{
             read:true,isRead:true,seen:true,status:"read",
-            readAt:serverTimestamp(),hiddenAt:serverTimestamp(),
+            readAt:serverTimestamp(),hidden:true,hiddenAt:new Date(),
             deleteAfter:new Date(Date.now()+(10+Math.random()*10)*24*60*60*1000)
           });
         }catch(error){
