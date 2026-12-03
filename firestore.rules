@@ -298,16 +298,15 @@ service cloud.firestore {
         );
       allow read: if isOwner() || (signedIn() && resource.data.userUid == request.auth.uid);
       allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
-      // The owner may hide/read only the owner's own admin notifications.
+      // Owner can mark own admin notifications as read and schedule their cleanup.
       // Teams may still update only the read flag on their own notifications.
       allow update: if (
           isOwner()
           && resource.data.userUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "read","isRead","seen","status","readAt","hidden","hiddenAt","deleteAfter"
+            "read","isRead","seen","status","readAt","deleteAfter"
           ])
           && request.resource.data.read is bool
-          && request.resource.data.hidden is bool
         )
         || (
           signedIn()
