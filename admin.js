@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { mirrorPublicRow, mirrorPublicRows, deletePublicRow } from "./supabase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
   collection, doc, getDocs, getDoc, addDoc, setDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp, onSnapshot, query, where
@@ -494,6 +495,7 @@ function renderRecords(target, docs, type) {
             changes.score2=Number(entered.score2);
           }
           await updateDoc(doc(db,item.sourceCollection||"results",item.id),changes);
+          if ((item.sourceCollection||"results")==="results") await mirrorPublicRow("public_results",item.id,{...d,...changes,_upcoming:false});
           await loadAll();
           message("resultMessage","تم حفظ تعديلات المباراة بنجاح.");
         }catch(error){
@@ -516,6 +518,8 @@ function renderRecords(target, docs, type) {
           adminDirectorySyncPromise=null;
         }else{
           await deleteDoc(doc(db,type,item.id));
+          if(type==="news") await deletePublicRow("public_news",item.id);
+          if(type==="results") await deletePublicRow("public_results",item.id);
         }
         await loadAll();
         if(type==="users"){
@@ -846,6 +850,22 @@ async function loadBookings(){
     card.append(actions);host.append(card);
   });
 }
+async function syncExistingPublicDataToSupabase(){
+  const [newsSnap,resultsSnap,teamsSnap,aboutSnap]=await Promise.all([
+    getDocs(collection(db,"news")),
+    getDocs(collection(db,"results")),
+    getDocs(collection(db,"teamDirectory")),
+    getDoc(doc(db,"settings","about"))
+  ]);
+  const rows=(snap)=>snap.docs.map(item=>({id:item.id,data:item.data()}));
+  await Promise.all([
+    mirrorPublicRows("public_news",rows(newsSnap)),
+    mirrorPublicRows("public_results",rows(resultsSnap)),
+    mirrorPublicRows("public_teams",rows(teamsSnap)),
+    aboutSnap.exists()?mirrorPublicRow("stadium_info","about",aboutSnap.data()):Promise.resolve()
+  ]);
+  return {news:newsSnap.size,results:resultsSnap.size,teams:teamsSnap.size,about:aboutSnap.exists()};
+}
 async function loadAll(){
   if(!ownerReady)return;
   try{
@@ -1050,10 +1070,9 @@ $("newsForm").addEventListener("submit",async e=>{
     }
     const newsTitleValue=$("newsTitle").value.trim();
     const newsBodyValue=$("newsBody").value.trim();
-    const newsRef=await addDoc(collection(db,"news"),{
-      title:newsTitleValue,body:newsBodyValue,
-      imageUrl,videoUrl,videoType,videoOrientation,createdAt:serverTimestamp()
-    });
+    const newsData={title:newsTitleValue,body:newsBodyValue,imageUrl,videoUrl,videoType,videoOrientation,createdAt:new Date().toISOString()};
+    const newsRef=await addDoc(collection(db,"news"),{...newsData,createdAt:serverTimestamp()});
+    await mirrorPublicRow("public_news",newsRef.id,newsData);
 
     // Notify every registered team. The existing push sender will also deliver
     // these notification documents to teams with a registered Android device.
@@ -1089,10 +1108,10 @@ $("newsForm").addEventListener("submit",async e=>{
 $("aboutForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!ownerReady)return;
   try{
-    await setDoc(doc(db,"settings","about"),{
-      description:$("aboutDescription").value.trim(),location:$("aboutLocation").value.trim(),
-      phone:$("aboutPhone").value.trim(),facebookGroup:$("aboutFacebook").value.trim(),googleMapsUrl:$("aboutGoogleMaps").value.trim(),updatedAt:serverTimestamp()
-    });
+    const aboutData={description:$("aboutDescription").value.trim(),location:$("aboutLocation").value.trim(),
+      phone:$("aboutPhone").value.trim(),facebookGroup:$("aboutFacebook").value.trim(),googleMapsUrl:$("aboutGoogleMaps").value.trim(),updatedAt:new Date().toISOString()};
+    await setDoc(doc(db,"settings","about"),{...aboutData,updatedAt:serverTimestamp()});
+    await mirrorPublicRow("stadium_info","about",aboutData);
     message("aboutMessage","تم حفظ معلومات الملعب.");
   }catch(err){message("aboutMessage",err.message,true);}
 });
@@ -1102,6 +1121,8 @@ onAuthStateChanged(auth,async user=>{
     await signOut(auth);$("accessMessage").textContent="هذا القسم مخصص لصاحب الملعب فقط.";return;
   }
   ownerReady=true;$("ownerEmail").textContent=user.email;
+  try{const synced=await syncExistingPublicDataToSupabase();console.info("Initial Firestore → Supabase public data sync completed:",synced);}
+  catch(error){console.error("Supabase public data sync failed; Firestore remains active:",error);}
   $("accessMessage").classList.add("hidden");$("dashboard").classList.remove("hidden");
   watchAdminNotifications();
   watchAdminDirectMessages();
