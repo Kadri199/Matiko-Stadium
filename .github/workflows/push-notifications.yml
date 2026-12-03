@@ -2,6 +2,12 @@ name: Send Matiko Stadium push notifications
 
 on:
   workflow_dispatch:
+    inputs:
+      send_now:
+        description: "Confirm a one-time push notification run"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,6 +18,7 @@ concurrency:
 
 jobs:
   send:
+    if: ${{ inputs.send_now == true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
