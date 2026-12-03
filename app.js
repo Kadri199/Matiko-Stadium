@@ -662,7 +662,7 @@ function renderStadiumInformation(data) {
       const facebookItem = document.createElement("a");
       facebookItem.className = "about-contact-item";
       let groupUrl = String(data.facebookGroup).trim();
-      if (!/^https?:\\/\\//i.test(groupUrl)) groupUrl = "https://" + groupUrl;
+      if (!/^https?:\/\//i.test(groupUrl)) groupUrl = "https://" + groupUrl;
       facebookItem.href = groupUrl;
       facebookItem.target = "_blank";
       facebookItem.rel = "noopener noreferrer";
