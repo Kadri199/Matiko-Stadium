@@ -202,8 +202,8 @@ const OWNER_UID = "hU0pqkyVYMYhBQ5GBAPHcHemph23";
 
 function normalizeTeamName(value) {
   return String(value || "").normalize("NFKC")
-    .replace(/[\\u064B-\\u065F\\u0670ـ]/g, "")
-    .replace(/\\s+/g, "")
+    .replace(/[\u064B-\u065F\u0670ـ]/g, "")
+    .replace(/\s+/g, "")
     .toLowerCase();
 }
 
