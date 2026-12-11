@@ -66,7 +66,7 @@ export default {
       return json({ error: "Could not verify Firebase sign-in" }, 502);
     }
 
-    const pathname = new URL(request.url).pathname.replace(/\\/+$/, "") || "/";
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     if (pathname === "/turn-credentials") {
       if (!env.TURNIX_API_TOKEN) return json({ error: "TURN service is not configured" }, 503);
       let turnResponse;
