@@ -1,0 +1,36 @@
+name: Validate Matiko notification code
+
+on:
+  push:
+    branches:
+      - main
+      - feature/event-triggered-notifications
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check server sender
+        run: node --check scripts/send-push-notifications.cjs
+      - name: Check browser modules
+        run: |
+          cp app.js /tmp/app.mjs
+          cp admin.js /tmp/admin.mjs
+          cp team.js /tmp/team.mjs
+          cp push-trigger.js /tmp/push-trigger.mjs
+          cp notification-trigger-worker.js /tmp/notification-trigger-worker.mjs
+          node --check /tmp/app.mjs
+          node --check /tmp/admin.mjs
+          node --check /tmp/team.mjs
+          node --check /tmp/push-trigger.mjs
+          node --check /tmp/notification-trigger-worker.mjs
