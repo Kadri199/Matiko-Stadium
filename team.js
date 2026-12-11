@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { triggerMatikoNotification } from "./push-trigger.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
   collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, setDoc,
@@ -400,7 +401,7 @@ $("challengeForm").addEventListener("submit",async e=>{
   btn.textContent="جارٍ نشر التحدي...";
   showMessage("challengeMessage","جارٍ إرسال التحدي...",false);
   try{
-    await addDoc(collection(db,"challenges"),{
+    const challengeRef = await addDoc(collection(db,"challenges"),{
       teamUid:currentUser.uid,
       teamName:profile.fullName || "فريق",
       day,
@@ -409,7 +410,11 @@ $("challengeForm").addEventListener("submit",async e=>{
       status:"open",
       createdAt:serverTimestamp()
     });
-    await addDoc(collection(db,"notifications"),{userUid:OWNER_UID,title:"تحدٍ جديد",body:(profile.fullName||"فريق")+" نشر تحدياً ليوم "+day+" على الساعة "+time,type:"challenge_new",bookingId:"",read:false,createdAt:serverTimestamp()});
+    try {
+      await triggerMatikoNotification("challenge_published", { challengeId: challengeRef.id });
+    } catch (pushError) {
+      console.error("Challenge published, but notifications could not be queued:", pushError);
+    }
     e.target.reset();
     showMessage("challengeMessage","تم نشر التحدي بنجاح، وأصبح ظاهراً للفرق الأخرى.",false);
     await loadChallenges();
