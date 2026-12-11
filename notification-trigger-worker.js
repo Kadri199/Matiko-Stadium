@@ -66,6 +66,37 @@ export default {
       return json({ error: "Could not verify Firebase sign-in" }, 502);
     }
 
+    const pathname = new URL(request.url).pathname.replace(/\\/+$/, "") || "/";
+    if (pathname === "/turn-credentials") {
+      if (!env.TURNIX_API_TOKEN) return json({ error: "TURN service is not configured" }, 503);
+      let turnResponse;
+      try {
+        const headers = {
+          "authorization": "Bearer " + env.TURNIX_API_TOKEN,
+          "content-type": "application/json"
+        };
+        const clientIp = request.headers.get("CF-Connecting-IP");
+        if (clientIp) headers["X-TURN-CLIENT-IP"] = clientIp;
+        turnResponse = await fetch("https://turnix.io/api/v1/credentials/ice", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ ttl: 3600 })
+        });
+      } catch (error) {
+        console.error("Turnix credential request failed:", error);
+        return json({ error: "Could not obtain call network credentials" }, 502);
+      }
+      if (!turnResponse.ok) {
+        console.error("Turnix returned:", turnResponse.status, await turnResponse.text());
+        return json({ error: "Turn service could not issue credentials" }, 502);
+      }
+      const turnData = await turnResponse.json().catch(() => null);
+      if (!turnData || !Array.isArray(turnData.iceServers) || !turnData.iceServers.length) {
+        return json({ error: "Turn service returned invalid credentials" }, 502);
+      }
+      return json({ iceServers: turnData.iceServers, expiresAt: turnData.expiresAt || null });
+    }
+
     let body;
     try { body = await request.json(); }
     catch { return json({ error: "Invalid JSON" }, 400); }
