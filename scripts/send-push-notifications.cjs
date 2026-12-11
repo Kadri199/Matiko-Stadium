@@ -397,6 +397,7 @@ async function sendEventPush(eventType, data) {
       const saved = existingNotification.exists ? existingNotification.data() : {};
       if (saved.pushSentAt) continue;
 
+      let recipientSuccess = 0;
       const tokenSnapshot = await db.collection("users").doc(uid).collection("deviceTokens").get();
       const tokens = tokenSnapshot.docs.map(tokenDoc => ({
         id: tokenDoc.id,
@@ -426,6 +427,7 @@ async function sendEventPush(eventType, data) {
           }
         });
         successfulDeliveries += response.successCount;
+        recipientSuccess += response.successCount;
         const invalidDeletes = [];
         response.responses.forEach((result, index) => {
           if (!result.success && invalidCodes.has(String(result.error && result.error.code || ""))) {
@@ -435,7 +437,7 @@ async function sendEventPush(eventType, data) {
         if (invalidDeletes.length) await Promise.all(invalidDeletes);
       }
 
-      if (successfulDeliveries > 0) {
+      if (recipientSuccess > 0) {
         await notificationRef.set({
           pushSentAt: FieldValue.serverTimestamp(),
           pushSuccessCount: successfulDeliveries
