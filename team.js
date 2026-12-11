@@ -1,5 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
+import { attachChatCalling } from "./webrtc-calls.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
   collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, setDoc,
@@ -143,6 +144,7 @@ let teamAdminMessagesUnsubscribe=null;
 function watchTeamAdminMessages(){
   if(teamAdminMessagesUnsubscribe||!currentUser)return;
   const host=$("teamAdminMessages");if(!host)return;
+  attachChatCalling({form:$("teamAdminMessageForm"),basePath:["adminConversations",currentUser.uid],participantUids:[OWNER_UID],currentName:profile?.fullName||"فريق",title:"رسائل الإدارة"});
   teamAdminMessagesUnsubscribe=onSnapshot(collection(db,"adminConversations",currentUser.uid,"messages"),snapshot=>{
     const docs=snapshot.docs.sort((a,b)=>(a.data().createdAt?.seconds||0)-(b.data().createdAt?.seconds||0));
     host.innerHTML="";
@@ -212,18 +214,19 @@ let teamAdminGroupsUnsubscribe=null;
 function watchTeamAdminGroups(){
  if(teamAdminGroupsUnsubscribe||!currentUser)return;const host=$("teamAdminGroups");if(!host)return;
  teamAdminGroupsUnsubscribe=onSnapshot(query(collection(db,"adminGroupConversations"),where("participantUids","array-contains",currentUser.uid)),snap=>{host.innerHTML="";if(!snap.docs.length){host.textContent="لا توجد مجموعات مشتركة مع فريقك حالياً.";return;}
- snap.docs.forEach(item=>{const d=item.data(),card=document.createElement("article");card.className="team-admin-message";const name=document.createElement("strong");name.textContent="مجموعة الإدارة: "+(d.participantNames||[]).join("، ");const btn=document.createElement("button");btn.type="button";btn.className="btn btn-outline";btn.textContent="فتح المجموعة";btn.onclick=()=>openTeamAdminGroupChat(item.id,d.participantNames||[]);card.append(name,btn);host.append(card);});},e=>showMessage("teamAdminMessageStatus","تعذر تحميل المجموعات: "+e.message,true));
+ snap.docs.forEach(item=>{const d=item.data(),card=document.createElement("article");card.className="team-admin-message";const name=document.createElement("strong");name.textContent="مجموعة الإدارة: "+(d.participantNames||[]).join("، ");const btn=document.createElement("button");btn.type="button";btn.className="btn btn-outline";btn.textContent="فتح المجموعة";btn.onclick=()=>openTeamAdminGroupChat(item.id,d.participantNames||[],d.participantUids||[]);card.append(name,btn);host.append(card);});},e=>showMessage("teamAdminMessageStatus","تعذر تحميل المجموعات: "+e.message,true));
 }
-function openTeamAdminGroupChat(id,names){
+function openTeamAdminGroupChat(id,names,participantUids=[]){
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10003;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(620px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;font-family:Cairo,sans-serif;color:#18352b";
  const head=document.createElement("div");head.style.cssText="display:flex;justify-content:space-between;gap:8px";const title=document.createElement("h2");title.textContent="مجموعة الإدارة: "+names.join("، ");const close=document.createElement("button");close.type="button";close.textContent="إغلاق";close.className="btn btn-outline";head.append(title,close);
  const box=document.createElement("div");box.style.cssText="flex:1;min-height:0;overflow:auto;background:#f4f8f5;border-radius:12px;padding:10px;margin:10px 0;display:flex;flex-direction:column;gap:8px";const form=document.createElement("form");form.style.cssText="display:flex;gap:8px";const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.required=true;input.placeholder="اكتب رسالة للمجموعة";input.style.cssText="flex:1;min-width:0;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px Cairo";const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.className="btn btn-primary";form.append(input,send);panel.append(head,box,form);overlay.append(panel);document.body.append(overlay);
+ attachChatCalling({form,basePath:["adminGroupConversations",id],participantUids:[OWNER_UID,...participantUids],currentName:profile?.fullName||"فريق",title:"مجموعة الإدارة"});
  let stop=null,closed=false;const finish=()=>{if(closed)return;closed=true;stop?.();document.removeEventListener("keydown",key);overlay.remove();};const key=e=>{if(e.key==="Escape")finish();};document.addEventListener("keydown",key);close.onclick=finish;overlay.onclick=e=>{if(e.target===overlay)finish();};
  stop=onSnapshot(collection(db,"adminGroupConversations",id,"messages"),snap=>{box.innerHTML="";snap.docs.sort((x,y)=>(x.data().createdAt?.seconds||0)-(y.data().createdAt?.seconds||0)).forEach(item=>{const d=item.data(),b=document.createElement("article");b.style.cssText="align-self:"+(d.senderUid===currentUser.uid?"flex-start":"flex-end")+";max-width:90%;background:"+(d.senderUid===currentUser.uid?"#e2f3e9":"#fff")+";border:1px solid #dce8df;border-radius:12px;padding:8px";const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");who.textContent=d.senderName||"مشارك";body.textContent=d.text||"";body.style.whiteSpace="pre-wrap";time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";b.append(who,body,time);box.append(b);});box.scrollTop=box.scrollHeight;},e=>box.textContent="تعذر تحميل المحادثة: "+e.message);
  form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value||!currentUser||!profile)return;send.disabled=true;try{const groupSnap=await getDoc(doc(db,"adminGroupConversations",id));const participants=groupSnap.exists()?(groupSnap.data().participantUids||[]):[];await addDoc(collection(db,"adminGroupConversations",id,"messages"),{senderUid:currentUser.uid,senderName:profile.fullName||"فريق",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("adminGroup",id,currentUser.uid,profile.fullName||"فريق",[OWNER_UID,...participants],value);input.value="";}catch(err){showMessage("teamAdminMessageStatus",err.message,true);}finally{send.disabled=false;}};
 }
 
-function openChallengeChat(challengeId, challengeTitle, senderName){
+function openChallengeChat(challengeId, challengeTitle, senderName, participantUids=[]){
   const overlay=document.createElement("div");
   overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
   const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(620px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;box-shadow:0 20px 60px #0005;font-family:Cairo,sans-serif;color:#18352b";
@@ -237,6 +240,7 @@ function openChallengeChat(challengeId, challengeTitle, senderName){
   const input=document.createElement("textarea");input.rows=2;input.maxLength=1000;input.placeholder="اكتب رسالتك...";input.required=true;input.style.cssText="flex:1;min-width:0;resize:vertical;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px/1.7 Cairo,sans-serif";
   const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.style.cssText="border:0;border-radius:10px;padding:10px 16px;background:#116149;color:#fff;font:800 13px Cairo,sans-serif";
   form.append(input,send);panel.append(head,subtitle,messages,form);overlay.append(panel);document.body.append(overlay);
+  attachChatCalling({form,basePath:["challenges",challengeId],participantUids:[OWNER_UID,...participantUids],currentName:senderName||profile?.fullName||"فريق",title:challengeTitle});
   let unsubscribe=null,closed=false;
   const finish=()=>{if(closed)return;closed=true;unsubscribe?.();document.removeEventListener("keydown",onKey);overlay.remove();};
   const onKey=e=>{if(e.key==="Escape")finish();};
@@ -268,7 +272,7 @@ function challengeCard(item, own=false) {
   if(accepted){
     const acceptedLine=document.createElement("p");acceptedLine.textContent="الفريق المنافس: "+(d.acceptedByName||"فريق مشارك");card.append(acceptedLine);
     const chat=document.createElement("button");chat.type="button";chat.className="btn btn-primary";chat.textContent="💬 فتح المحادثة";
-    chat.addEventListener("click",()=>openChallengeChat(item.id,(d.teamName||"فريق")+" × "+(d.acceptedByName||"فريق مشارك"),profile.fullName||"الفريق"));
+    chat.addEventListener("click",()=>openChallengeChat(item.id,(d.teamName||"فريق")+" × "+(d.acceptedByName||"فريق مشارك"),profile.fullName||"الفريق",[d.teamUid,d.acceptedByUid]));
     actions.append(chat);
   }
   if(!own&&!accepted&&d.teamUid!==currentUser.uid){
