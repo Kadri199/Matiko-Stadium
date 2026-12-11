@@ -1,5 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { readPublicRows } from "./supabase.js";
+import { triggerMatikoNotification } from "./push-trigger.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -748,6 +749,11 @@ $("authForm").addEventListener("submit", async e => {
           fullName,
           updatedAt: serverTimestamp()
         });
+        try {
+          await triggerMatikoNotification("team_registered", { sourceId: credential.user.uid });
+        } catch (pushError) {
+          console.error("Team account created, but its admin notification could not be queued:", pushError);
+        }
       } catch (profileError) {
         await signOut(auth);
         throw new Error("تم إنشاء حساب الدخول، لكن تعذر إنشاء ملف الفريق في قاعدة البيانات: " + profileError.message);
@@ -812,7 +818,12 @@ $("requestForm").addEventListener("submit", async e => {
       const team1=getAdminSelectedTeam("adminMatchTeam1","adminMatchTeam1Other"),team2=getAdminSelectedTeam("adminMatchTeam2","adminMatchTeam2Other");
       if(!team1||!team2||team1===team2)throw new Error("اختر فريقين مختلفين من قائمة البروفايلات.");
       if(approvedMatches.has(normalizeMatchKey(selectedDay,selectedSlot)))throw new Error("هذا الموعد محجوز بالفعل.");
-      await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,day:selectedDay,time:selectedSlot,note:$("requestNote").value.trim()||"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
+      const directBookingRef = await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,day:selectedDay,time:selectedSlot,note:$("requestNote").value.trim()||"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
+      try {
+        await triggerMatikoNotification("admin_booking_created", { bookingId: directBookingRef.id });
+      } catch (pushError) {
+        console.error("Direct booking saved, but team notifications could not be queued:", pushError);
+      }
       e.target.reset();$("requestBackdrop").classList.remove("open");showMessage("requestMessage","تم تأكيد المباراة وحجز الموعد مباشرة.",false);return;
     }
     const profileSnap=await getDoc(doc(db,"users",currentUser.uid));
@@ -831,7 +842,11 @@ $("requestForm").addEventListener("submit", async e => {
       opponentUid:selectedOpponentUid,opponentName:opponent,day:selectedDay,time:selectedSlot,
       note:$("requestNote").value.trim(),status:"pending",createdAt:serverTimestamp()
     });
-    await addDoc(collection(db,"notifications"),{userUid:"hU0pqkyVYMYhBQ5GBAPHcHemph23",title:"طلب حجز جديد",body:teamName+" طلب مباراة ضد "+opponent+" يوم "+selectedDay+" على الساعة "+selectedSlot,type:"booking_request",bookingId:bookingRef.id,read:false,createdAt:serverTimestamp()});
+    try {
+      await triggerMatikoNotification("booking_requested", { bookingId: bookingRef.id });
+    } catch (pushError) {
+      console.error("Booking request saved, but its notifications could not be queued:", pushError);
+    }
     e.target.reset();populateOpponentOptions();
     showMessage("requestMessage","تم إرسال طلب الحجز بنجاح. يبقى الطلب قيد الانتظار حتى موافقة إدارة الملعب.",false);
   } catch(err) { showMessage("requestMessage","تعذر إرسال الطلب: "+err.message); }

@@ -1,11 +1,22 @@
-name: Send Matiko Stadium push notifications
+name: Send Matiko Stadium event notifications
 
 on:
+  # Event-only dispatch from the authenticated Cloudflare Worker. No cron or polling.
   workflow_dispatch:
     inputs:
+      event_type:
+        description: "Verified Matiko Stadium event type"
+        required: false
+        type: string
+        default: ""
+      event_data:
+        description: "Event metadata from the secure notification bridge"
+        required: false
+        type: string
+        default: "{}"
       send_now:
-        description: "Confirm a one-time push notification run"
-        required: true
+        description: "Run the legacy manual notification scan (not scheduled)"
+        required: false
         type: boolean
         default: false
 
@@ -13,12 +24,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: matiko-push-sender
+  group: matiko-event-push
   cancel-in-progress: false
 
 jobs:
   send:
-    if: ${{ inputs.send_now == true }}
+    if: ${{ inputs.event_type != '' || inputs.send_now == true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +38,11 @@ jobs:
           node-version: 22
       - name: Install Firebase Admin SDK
         run: npm install --no-save firebase-admin@^13
-      - name: Send scheduled notifications
+      - name: Check notification sender syntax
+        run: node --check scripts/send-push-notifications.cjs
+      - name: Send event notification
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          EVENT_TYPE: ${{ inputs.event_type }}
+          EVENT_DATA: ${{ inputs.event_data }}
         run: node scripts/send-push-notifications.cjs
