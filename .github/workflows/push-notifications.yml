@@ -14,12 +14,6 @@ on:
         required: false
         type: string
         default: "{}"
-      send_now:
-        description: "Run the legacy manual notification scan (not scheduled)"
-        required: false
-        type: boolean
-        default: false
-
 permissions:
   contents: read
 
@@ -29,7 +23,7 @@ concurrency:
 
 jobs:
   send:
-    if: ${{ inputs.event_type != '' || inputs.send_now == true }}
+    if: ${{ inputs.event_type != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
