@@ -53,7 +53,7 @@ jobs:
           for permission in permissions:
               tag = f'<uses-permission android:name="{permission}" />'
               if tag not in text:
-                  text = text.replace("</manifest>", f"    {tag}\\n</manifest>")
+                  text = text.replace("</manifest>", "    " + tag + chr(10) + "</manifest>")
           manifest.write_text(text, encoding="utf-8")
           print("Added Android camera and microphone permissions for WebRTC calls.")
           PY
