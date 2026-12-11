@@ -189,6 +189,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     } catch (error) {
       console.error("Start call failed:", error);
       setStatus("تعذر بدء المكالمة: " + (error.message || "تحقق من إذن الكاميرا والميكروفون."), true);
+      if (currentCall) { try { await updateDoc(currentCall, { status: "ended" }); } catch (_) {} }
       await cleanupCall();
     } finally {
       audioButton.disabled = videoButton.disabled = false;
@@ -281,4 +282,11 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   audioButton.onclick = () => startCall("audio");
   videoButton.onclick = () => startCall("video");
   setStatus("جاهز للاتصال. اسمح باستخدام الميكروفون أو الكاميرا عند الطلب.");
+  return () => {
+    incomingStop?.(); incomingStop = null;
+    activeChats.delete(instanceKey);
+    if (currentCall) endCall(true).catch(console.warn);
+    else cleanupCall().catch(console.warn);
+    bar.remove();
+  };
 }
