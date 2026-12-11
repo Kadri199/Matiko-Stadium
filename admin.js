@@ -614,7 +614,7 @@ function openAdminDirectChat(teamUid,teamName){
   const input=document.createElement("textarea");input.rows=2;input.maxLength=2000;input.placeholder="اكتب رد الإدارة...";input.required=true;input.style.cssText="flex:1;min-width:0;resize:vertical;border:1px solid #cad8ce;border-radius:10px;padding:10px;font:14px/1.7 Cairo,sans-serif";
   const send=document.createElement("button");send.type="submit";send.textContent="إرسال";send.style.cssText="border:0;border-radius:10px;padding:10px 16px;background:#116149;color:#fff;font:800 13px Cairo,sans-serif";form.append(input,send);
   panel.append(head,subtitle,messages,form);overlay.append(panel);document.body.append(overlay);
-  attachChatCalling({form,basePath:["adminConversations",teamUid],participantUids:[OWNER_UID],currentName:"إدارة الملعب",title:"رسائل الإدارة — "+teamName});
+  attachChatCalling({form,basePath:["adminConversations",teamUid],participantUids:[teamUid],currentName:"إدارة الملعب",title:"رسائل الإدارة — "+teamName});
   let unsubscribe=null,closed=false;
   const finish=()=>{if(closed)return;closed=true;unsubscribe?.();document.removeEventListener("keydown",onKey);overlay.remove();};
   const onKey=e=>{if(e.key==="Escape")finish();};close.addEventListener("click",finish);overlay.addEventListener("click",e=>{if(e.target===overlay)finish();});document.addEventListener("keydown",onKey);
