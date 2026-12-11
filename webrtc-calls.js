@@ -276,7 +276,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       accept.type = "button"; accept.textContent = "قبول";
       accept.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#16804f;color:#fff;font:800 12px Cairo,sans-serif";
       const reject = document.createElement("button");
-      reject.type = "button"; reject.textContent = "رفض";
+      reject.type = "button"; reject.textContent = "تجاهل";
       reject.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#a83232;color:#fff;font:800 12px Cairo,sans-serif";
       accept.onclick = () => acceptCall(callRef, data, card);
       reject.onclick = () => { card.remove(); };
