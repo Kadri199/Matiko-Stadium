@@ -86,6 +86,10 @@ async function prepareAdminPushNotifications(){
       }catch(error){adminPushTokenRegistered=false;console.error("Could not save admin push token:",error);const status=$("adminPushActivationMessage");if(status)status.textContent="تعذر حفظ رمز الهاتف: "+(error?.message||"حاول مرة أخرى.");await refreshAdminPushButton();}
     });
     await PushNotifications.addListener("registrationError",async error=>{adminPushTokenRegistered=false;console.error("Admin push registration failed:",error);const status=$("adminPushActivationMessage");if(status)status.textContent="فشل تسجيل الهاتف: "+(error?.message||"خطأ غير معروف");await refreshAdminPushButton();});
+    await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
+      const target=action.notification?.data?.url;
+      if(typeof target==="string"&&target.startsWith("/"))location.href=target;
+    });
     adminPushListenersReady=true;
   }
   // If permission was granted earlier, silently refresh the owner device-token registration.
