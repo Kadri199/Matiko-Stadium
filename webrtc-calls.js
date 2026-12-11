@@ -50,6 +50,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   let remoteCandidateQueue = [];
   let callWindow = null;
   let handlingIncoming = false;
+  const incomingCards = new Map();
 
   function setStatus(value, error = false) {
     status.textContent = value;
@@ -233,6 +234,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       await updateDoc(callRef, { answer: { type: answer.type, sdp: answer.sdp } });
       watchCurrentCall(callRef, false);
       incomingCard.remove();
+      incomingCards.delete(callRef.id);
       setStatus("تم قبول المكالمة.");
     } catch (error) {
       console.error("Accept call failed:", error);
@@ -265,7 +267,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     snapshot.docChanges().forEach(change => {
       if (!["added", "modified"].includes(change.type)) return;
       const data = change.doc.data();
-      if (data.callerUid === user.uid || data.status !== "ringing" || !data.offer || currentCall) return;
+      if (data.callerUid === user.uid) return;
+      if (data.status !== "ringing") { incomingCards.get(change.doc.id)?.remove(); incomingCards.delete(change.doc.id); return; }
+      if (!data.offer || currentCall || incomingCards.has(change.doc.id)) return;
       const callRef = doc(callsRef, change.doc.id);
       const card = document.createElement("div");
       card.dir = "rtl";
@@ -279,9 +283,10 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       reject.type = "button"; reject.textContent = "تجاهل";
       reject.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#a83232;color:#fff;font:800 12px Cairo,sans-serif";
       accept.onclick = () => acceptCall(callRef, data, card);
-      reject.onclick = () => { card.remove(); };
+      reject.onclick = () => { card.remove(); incomingCards.delete(change.doc.id); };
       card.append(label, accept, reject);
       bar.append(card);
+      incomingCards.set(change.doc.id, card);
     });
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
 
