@@ -41,8 +41,8 @@ export default {
     const authorization = request.headers.get("Authorization") || "";
     const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) return json({ error: "Firebase sign-in required" }, 401);
-    if (!env.FIREBASE_WEB_API_KEY || !env.GITHUB_TOKEN) {
-      return json({ error: "Notification bridge secrets are not configured" }, 503);
+    if (!env.FIREBASE_WEB_API_KEY) {
+      return json({ error: "Firebase authentication is not configured" }, 503);
     }
 
     let identity;
@@ -141,6 +141,10 @@ export default {
     }
     if (eventType === "booking_decision" && !["approved", "rejected"].includes(eventData.status)) {
       return json({ error: "Invalid booking decision" }, 400);
+    }
+
+    if (!env.GITHUB_TOKEN) {
+      return json({ error: "Notification bridge is not configured" }, 503);
     }
 
     const repository = env.GITHUB_REPOSITORY || REPOSITORY;
