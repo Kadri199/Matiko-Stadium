@@ -1,0 +1,284 @@
+import { auth, db } from "./firebase.js";
+import {
+  collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }
+  ]
+};
+
+const activeChats = new Set();
+
+export function attachChatCalling({ form, basePath, participantUids = [], currentName = "مشارك", title = "محادثة" }) {
+  const user = auth.currentUser;
+  if (!form || !user?.uid || !Array.isArray(basePath) || !basePath.length) return;
+  const chatKey = basePath.join("/");
+  const instanceKey = chatKey + ":" + user.uid;
+  if (activeChats.has(instanceKey)) return;
+  activeChats.add(instanceKey);
+
+  const members = [...new Set([user.uid, ...participantUids].filter(Boolean))];
+  const callsRef = collection(db, ...basePath, "calls");
+  const bar = document.createElement("div");
+  bar.className = "matiko-call-bar";
+  bar.dir = "rtl";
+  bar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding:9px;background:#edf6ef;border:1px solid #d7e9dc;border-radius:12px;font:700 12px Cairo,sans-serif";
+  const audioButton = document.createElement("button");
+  audioButton.type = "button";
+  audioButton.textContent = "📞 اتصال صوتي";
+  const videoButton = document.createElement("button");
+  videoButton.type = "button";
+  videoButton.textContent = "📹 اتصال فيديو";
+  [audioButton, videoButton].forEach(button => {
+    button.style.cssText = "border:0;border-radius:9px;padding:9px 13px;background:#116149;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
+  });
+  const status = document.createElement("span");
+  status.textContent = "المكالمات عبر الإنترنت";
+  status.style.cssText = "color:#527060;font-weight:600";
+  bar.append(audioButton, videoButton, status);
+  form.append(bar);
+
+  let currentCall = null;
+  let currentPeer = null;
+  let localStream = null;
+  let remoteStream = null;
+  let callDocStop = null;
+  let candidateStop = null;
+  let incomingStop = null;
+  let remoteCandidateQueue = [];
+  let callWindow = null;
+  let handlingIncoming = false;
+
+  function setStatus(value, error = false) {
+    status.textContent = value;
+    status.style.color = error ? "#a34d43" : "#527060";
+  }
+
+  function makeCallWindow(mediaType, remoteName) {
+    callWindow?.remove();
+    const overlay = document.createElement("div");
+    overlay.dir = "rtl";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10050;background:#071b13e8;display:flex;align-items:center;justify-content:center;padding:14px;font-family:Cairo,sans-serif";
+    const panel = document.createElement("section");
+    panel.style.cssText = "width:min(680px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:16px;color:#18352b;display:flex;flex-direction:column;gap:10px";
+    const heading = document.createElement("h2");
+    heading.textContent = (mediaType === "video" ? "📹 مكالمة فيديو" : "📞 مكالمة صوتية") + " — " + (remoteName || title);
+    heading.style.cssText = "font-size:17px;margin:0";
+    const state = document.createElement("p");
+    state.textContent = "جارٍ الاتصال...";
+    state.style.cssText = "margin:0;color:#64756b;font-size:12px";
+    const videos = document.createElement("div");
+    videos.style.cssText = "display:" + (mediaType === "video" ? "grid" : "none") + ";grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px";
+    const remoteVideo = document.createElement("video");
+    remoteVideo.autoplay = true;
+    remoteVideo.playsInline = true;
+    remoteVideo.style.cssText = "width:100%;max-height:48vh;min-height:180px;object-fit:cover;background:#10251c;border-radius:12px";
+    const localVideo = document.createElement("video");
+    localVideo.autoplay = true;
+    localVideo.muted = true;
+    localVideo.playsInline = true;
+    localVideo.style.cssText = "width:100%;max-height:30vh;min-height:120px;object-fit:cover;background:#10251c;border-radius:12px";
+    videos.append(remoteVideo, localVideo);
+    const remoteAudio = document.createElement("audio");
+    remoteAudio.autoplay = true;
+    const hangup = document.createElement("button");
+    hangup.type = "button";
+    hangup.textContent = "إنهاء المكالمة";
+    hangup.style.cssText = "border:0;border-radius:10px;padding:11px 16px;background:#a83232;color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer";
+    panel.append(heading, state, videos, remoteAudio, hangup);
+    overlay.append(panel);
+    document.body.append(overlay);
+    callWindow = overlay;
+    hangup.onclick = () => endCall(true);
+    return {
+      state,
+      remoteVideo,
+      localVideo,
+      remoteAudio,
+      close: () => { overlay.remove(); if (callWindow === overlay) callWindow = null; }
+    };
+  }
+
+  let mediaUi = null;
+
+  async function acquireMedia(mediaType) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("المتصفح لا يدعم تشغيل الكاميرا والميكروفون. افتح الموقع عبر HTTPS أو حدّث التطبيق.");
+    }
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: mediaType === "video" ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false
+    });
+  }
+
+  async function preparePeer(callRef, isCaller, mediaType, remoteName) {
+    localStream = await acquireMedia(mediaType);
+    remoteStream = new MediaStream();
+    currentPeer = new RTCPeerConnection(ICE_CONFIG);
+    localStream.getTracks().forEach(track => currentPeer.addTrack(track, localStream));
+    currentPeer.ontrack = event => {
+      event.streams[0]?.getTracks().forEach(track => remoteStream.addTrack(track));
+      if (mediaUi) {
+        if (mediaType === "video") mediaUi.remoteVideo.srcObject = remoteStream;
+        else mediaUi.remoteAudio.srcObject = remoteStream;
+      }
+    };
+    currentPeer.onicecandidate = async event => {
+      if (!event.candidate || !currentCall) return;
+      const side = isCaller ? "callerCandidates" : "calleeCandidates";
+      try { await addDoc(collection(callRef, side), event.candidate.toJSON()); }
+      catch (error) { console.warn("Could not send call network candidate:", error); }
+    };
+    currentPeer.onconnectionstatechange = () => {
+      if (!currentPeer) return;
+      if (currentPeer.connectionState === "connected") {
+        if (mediaUi) mediaUi.state.textContent = "المكالمة متصلة";
+        updateDoc(callRef, { status: "active" }).catch(() => {});
+      } else if (["failed", "closed"].includes(currentPeer.connectionState)) {
+        if (currentPeer.connectionState === "failed") setStatus("تعذر إنشاء الاتصال. جرّب شبكة أخرى.", true);
+      }
+    };
+    mediaUi = makeCallWindow(mediaType, remoteName);
+    if (mediaType === "video") mediaUi.localVideo.srcObject = localStream;
+    else mediaUi.localVideo.parentElement.style.display = "none";
+
+    const remoteSide = isCaller ? "calleeCandidates" : "callerCandidates";
+    candidateStop = onSnapshot(collection(callRef, remoteSide), snapshot => {
+      snapshot.docChanges().forEach(change => {
+        if (change.type !== "added") return;
+        const candidate = new RTCIceCandidate(change.doc.data());
+        if (currentPeer?.remoteDescription) currentPeer.addIceCandidate(candidate).catch(console.warn);
+        else remoteCandidateQueue.push(candidate);
+      });
+    });
+    return currentPeer;
+  }
+
+  async function flushRemoteCandidates() {
+    if (!currentPeer?.remoteDescription) return;
+    const pending = remoteCandidateQueue.splice(0);
+    for (const candidate of pending) {
+      try { await currentPeer.addIceCandidate(candidate); } catch (error) { console.warn(error); }
+    }
+  }
+
+  async function startCall(mediaType) {
+    if (currentCall) return;
+    const targets = members.filter(uid => uid !== user.uid);
+    if (!targets.length) { setStatus("لا يوجد مشارك آخر في هذه المحادثة.", true); return; }
+    audioButton.disabled = videoButton.disabled = true;
+    try {
+      const callRef = doc(callsRef);
+      currentCall = callRef;
+      await setDoc(callRef, {
+        callerUid: user.uid,
+        callerName: currentName,
+        participantUids: members,
+        mediaType,
+        status: "ringing",
+        createdAt: serverTimestamp()
+      });
+      await preparePeer(callRef, true, mediaType, "المشارك الآخر");
+      const offer = await currentPeer.createOffer();
+      await currentPeer.setLocalDescription(offer);
+      await updateDoc(callRef, { offer: { type: offer.type, sdp: offer.sdp } });
+      setStatus("جارٍ الاتصال بالمشارك...");
+      watchCurrentCall(callRef, true);
+    } catch (error) {
+      console.error("Start call failed:", error);
+      setStatus("تعذر بدء المكالمة: " + (error.message || "تحقق من إذن الكاميرا والميكروفون."), true);
+      await cleanupCall();
+    } finally {
+      audioButton.disabled = videoButton.disabled = false;
+    }
+  }
+
+  function watchCurrentCall(callRef, isCaller) {
+    callDocStop?.();
+    callDocStop = onSnapshot(callRef, async snapshot => {
+      if (!snapshot.exists()) { await cleanupCall(); return; }
+      const data = snapshot.data();
+      if (data.status === "rejected") { setStatus("رفض المشارك المكالمة."); await cleanupCall(); return; }
+      if (data.status === "ended") { setStatus("انتهت المكالمة."); await cleanupCall(); return; }
+      if (isCaller && data.answer && currentPeer && !currentPeer.remoteDescription) {
+        try {
+          await currentPeer.setRemoteDescription(new RTCSessionDescription(data.answer));
+          await flushRemoteCandidates();
+          setStatus("تم قبول المكالمة. جارٍ ربط الصوت والصورة...");
+        } catch (error) { console.error(error); setStatus("تعذر إكمال الاتصال.", true); }
+      }
+    }, error => setStatus("انقطع الاتصال بخدمة المكالمات: " + error.message, true));
+  }
+
+  async function acceptCall(callRef, data, incomingCard) {
+    if (currentCall || handlingIncoming) return;
+    handlingIncoming = true;
+    try {
+      await updateDoc(callRef, { answeredByUid: user.uid, answeredByName: currentName, status: "connecting" });
+      currentCall = callRef;
+      await preparePeer(callRef, false, data.mediaType, data.callerName || "مشارك");
+      await currentPeer.setRemoteDescription(new RTCSessionDescription(data.offer));
+      await flushRemoteCandidates();
+      const answer = await currentPeer.createAnswer();
+      await currentPeer.setLocalDescription(answer);
+      await updateDoc(callRef, { answer: { type: answer.type, sdp: answer.sdp } });
+      watchCurrentCall(callRef, false);
+      incomingCard.remove();
+      setStatus("تم قبول المكالمة.");
+    } catch (error) {
+      console.error("Accept call failed:", error);
+      setStatus("تعذر قبول المكالمة: " + (error.message || "تحقق من أذونات الجهاز."), true);
+      try { await updateDoc(callRef, { status: "ended" }); } catch (_) {}
+      await cleanupCall();
+    } finally { handlingIncoming = false; }
+  }
+
+  async function endCall(updateRemote) {
+    const ref = currentCall;
+    if (updateRemote && ref) {
+      try { await updateDoc(ref, { status: "ended", endedAt: serverTimestamp() }); } catch (error) { console.warn(error); }
+    }
+    await cleanupCall();
+    setStatus("لا توجد مكالمة نشطة.");
+  }
+
+  async function cleanupCall() {
+    callDocStop?.(); callDocStop = null;
+    candidateStop?.(); candidateStop = null;
+    currentPeer?.close(); currentPeer = null;
+    localStream?.getTracks().forEach(track => track.stop()); localStream = null;
+    remoteStream = null; remoteCandidateQueue = [];
+    mediaUi?.close(); mediaUi = null;
+    currentCall = null;
+  }
+
+  incomingStop = onSnapshot(query(callsRef, where("participantUids", "array-contains", user.uid)), snapshot => {
+    snapshot.docChanges().forEach(change => {
+      if (change.type !== "added") return;
+      const data = change.doc.data();
+      if (data.callerUid === user.uid || data.status !== "ringing" || currentCall) return;
+      const callRef = doc(callsRef, change.doc.id);
+      const card = document.createElement("div");
+      card.dir = "rtl";
+      card.style.cssText = "width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0";
+      const label = document.createElement("strong");
+      label.textContent = (data.mediaType === "video" ? "📹 مكالمة فيديو واردة من " : "📞 مكالمة صوتية واردة من ") + (data.callerName || "مشارك");
+      const accept = document.createElement("button");
+      accept.type = "button"; accept.textContent = "قبول";
+      accept.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#16804f;color:#fff;font:800 12px Cairo,sans-serif";
+      const reject = document.createElement("button");
+      reject.type = "button"; reject.textContent = "رفض";
+      reject.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#a83232;color:#fff;font:800 12px Cairo,sans-serif";
+      accept.onclick = () => acceptCall(callRef, data, card);
+      reject.onclick = async () => { try { await updateDoc(callRef, { status: "rejected" }); } catch (error) { console.warn(error); } card.remove(); };
+      card.append(label, accept, reject);
+      bar.append(card);
+    });
+  }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
+
+  audioButton.onclick = () => startCall("audio");
+  videoButton.onclick = () => startCall("video");
+  setStatus("جاهز للاتصال. اسمح باستخدام الميكروفون أو الكاميرا عند الطلب.");
+}
