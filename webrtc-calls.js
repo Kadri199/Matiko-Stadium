@@ -256,9 +256,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   incomingStop = onSnapshot(query(callsRef, where("participantUids", "array-contains", user.uid)), snapshot => {
     snapshot.docChanges().forEach(change => {
-      if (change.type !== "added") return;
+      if (!["added", "modified"].includes(change.type)) return;
       const data = change.doc.data();
-      if (data.callerUid === user.uid || data.status !== "ringing" || currentCall) return;
+      if (data.callerUid === user.uid || data.status !== "ringing" || !data.offer || currentCall) return;
       const callRef = doc(callsRef, change.doc.id);
       const card = document.createElement("div");
       card.dir = "rtl";
