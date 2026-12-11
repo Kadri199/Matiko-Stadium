@@ -209,7 +209,7 @@ function normalizeTeamName(value) {
 
 function timeDescription(value) {
   const parts = String(value || "").split(/[–—-]/).map(part => part.trim()).filter(Boolean);
-  return parts.length >= 2 ? "من " + parts[0] + " إلى " + parts[1] : "الساعة " + String(value || "—");
+  return parts.length >= 2 ? "من الساعة " + parts[0] + " إلى الساعة " + parts[1] : "على الساعة " + String(value || "—");
 }
 
 async function getRegisteredTeams() {
