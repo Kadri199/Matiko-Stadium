@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { triggerMatikoNotification } from "./push-trigger.js";
 import { mirrorPublicRow, mirrorPublicRows, deletePublicRow } from "./supabase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
@@ -816,34 +817,15 @@ async function loadBookings(){
             const conflict=allBookings.docs.some(x=>x.id!==item.id&&normalizeBookingValue(x.data().day)===normalizeBookingValue(d.day)&&normalizeBookingValue(x.data().time)===normalizeBookingValue(d.time)&&x.data().status==="approved");
             if(conflict) throw new Error("هذا الموعد محجوز بالفعل. اختر طلباً آخر.");
           }
-          if(status==="approved"){
-            // Resolve both teams from their authoritative user profiles.
-            // teamDirectory is only a public mirror and may be missing/stale.
-            const recipients=await getBookingNotificationRecipients({...d,id:item.id});
-            const batch=writeBatch(db);
-            batch.update(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
-            const notificationBody="تمت الموافقة على حجز مباراة "+(d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+" يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".";
-            recipients.forEach(uid=>{
-              batch.set(doc(collection(db,"notifications")),{
-                userUid:uid,title:"تمت الموافقة على طلب الحجز",body:notificationBody,
-                type:"booking_approved",bookingId:item.id,read:false,createdAt:serverTimestamp()
-              });
+          await updateDoc(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
+          try {
+            await triggerMatikoNotification("booking_decision", {
+              bookingId: item.id,
+              status,
+              previousStatus: d.status || ""
             });
-            await batch.commit();
-          }else{
-            const recipients=await getBookingNotificationRecipients(d);
-            const batch=writeBatch(db);
-            batch.update(doc(db,"bookings",item.id),{status,reviewedAt:serverTimestamp()});
-            const wasApproved=d.status==="approved";
-            addBookingNotifications(
-              batch,recipients,{...d,id:item.id},
-              wasApproved?"تم إلغاء حجز المباراة":"تم رفض طلب الحجز",
-              (wasApproved?"تم إلغاء الموافقة على حجز مباراة ":"لم تتم الموافقة على طلب حجز مباراة ")+
-                (d.teamName||"فريق")+" × "+(d.opponentName||"الفريق المنافس")+
-                " يوم "+(d.day||"")+" على الساعة "+(d.time||"")+".",
-              "booking_cancelled"
-            );
-            await batch.commit();
+          } catch (pushError) {
+            console.error("Booking decision saved, but team notifications could not be queued:", pushError);
           }
           await loadBookings();
           const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
@@ -937,7 +919,9 @@ $("adminBookingForm").addEventListener("submit",async e=>{
  try{
   const all=await getDocs(collection(db,"bookings"));
   if(all.docs.some(d=>normalizeBookingValue(d.data().day)===normalizeBookingValue(day)&&normalizeBookingValue(d.data().time)===normalizeBookingValue(time)&&d.data().status==="approved"))throw new Error("هذا الموعد محجوز بالفعل.");
-  await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,crest1,crest2,day,time,note:"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
+  const directBookingRef=await addDoc(collection(db,"bookings"),{teamUid:"admin",teamEmail:OWNER_EMAIL,teamName:team1,opponentName:team2,crest1,crest2,day,time,note:"حجز مباشر من إدارة الملعب",status:"approved",createdAt:serverTimestamp(),createdBy:"owner"});
+  try{await triggerMatikoNotification("admin_booking_created",{bookingId:directBookingRef.id});}
+  catch(pushError){console.error("Direct booking saved, but team notifications could not be queued:",pushError);}
   e.target.reset();setupAdminTeamSelects();[1,2].forEach(updateAdminBookingCrestPreview);message("adminBookingMessage","تم حجز الموعد بنجاح، وسيظهر مباشرة في نتائج المباريات بالصفحة الرئيسية.");await loadBookings();const resultTotal=await loadCollection("results","resultsAdminList","results");$("resultCount").textContent=resultTotal;
  }catch(err){message("adminBookingMessage",err.message,true);}
 });
@@ -1078,28 +1062,8 @@ $("newsForm").addEventListener("submit",async e=>{
     const newsRef=await addDoc(collection(db,"news"),{...newsData,createdAt:serverTimestamp()});
     try{await mirrorPublicRow("public_news",newsRef.id,newsData);}catch(syncError){console.warn("News published in Firestore but Supabase mirror failed:",syncError);}
 
-    // Notify every registered team. The existing push sender will also deliver
-    // these notification documents to teams with a registered Android device.
-    const usersSnap=await getDocs(collection(db,"users"));
-    const teamUids=usersSnap.docs
-      .filter(user=>user.data().role==="team")
-      .map(user=>user.id);
-    if(teamUids.length){
-      const notificationBatch=writeBatch(db);
-      teamUids.forEach(uid=>{
-        notificationBatch.set(doc(collection(db,"notifications")),{
-          userUid:uid,
-          title:"خبر جديد في Matiko Stadium",
-          body:newsTitleValue,
-          type:"news",
-          bookingId:"",
-          newsId:newsRef.id,
-          read:false,
-          createdAt:serverTimestamp()
-        });
-      });
-      await notificationBatch.commit();
-    }
+    try{await triggerMatikoNotification("news_published",{newsId:newsRef.id});}
+    catch(pushError){console.error("News published, but team notifications could not be queued:",pushError);}
     e.target.reset();selectedNewsImage=null;
     $("newsImagePreviewWrap").classList.add("hidden");
     $("newsImagePreview").removeAttribute("src");
