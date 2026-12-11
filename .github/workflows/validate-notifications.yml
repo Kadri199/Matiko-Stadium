@@ -3,6 +3,7 @@ name: Validate Matiko notification code
 on:
   push:
     branches:
+      - main
       - feature/event-triggered-notifications
   pull_request:
     branches:
