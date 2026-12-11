@@ -9,6 +9,31 @@ const ICE_CONFIG = {
   ]
 };
 
+const TURN_CREDENTIALS_URL = "https://matiko-stadium-push-trigger.la3raba-9adri.workers.dev/turn-credentials";
+
+async function getCallIceConfig() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("يجب تسجيل الدخول قبل بدء المكالمة.");
+  const idToken = await user.getIdToken();
+  const response = await fetch(TURN_CREDENTIALS_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + idToken,
+      "Content-Type": "application/json"
+    },
+    body: "{}"
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(detail.error || "تعذر تجهيز خوادم الاتصال.");
+  }
+  const data = await response.json();
+  if (!Array.isArray(data.iceServers) || !data.iceServers.length) {
+    throw new Error("لم تصل بيانات خوادم الاتصال.");
+  }
+  return { iceServers: data.iceServers };
+}
+
 const activeChats = new Set();
 
 export function attachChatCalling({ form, basePath, participantUids = [], currentName = "مشارك", title = "محادثة" }) {
@@ -117,7 +142,14 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   async function preparePeer(callRef, isCaller, mediaType, remoteName) {
     localStream = await acquireMedia(mediaType);
     remoteStream = new MediaStream();
-    currentPeer = new RTCPeerConnection(ICE_CONFIG);
+    let rtcConfig = ICE_CONFIG;
+    try {
+      rtcConfig = await getCallIceConfig();
+    } catch (turnError) {
+      console.warn("Turnix credentials unavailable; falling back to STUN only:", turnError);
+      setStatus("تعذر تجهيز TURN؛ ستُجرّب المكالمة بالاتصال المباشر.", true);
+    }
+    currentPeer = new RTCPeerConnection(rtcConfig);
     localStream.getTracks().forEach(track => currentPeer.addTrack(track, localStream));
     currentPeer.ontrack = event => {
       event.streams[0]?.getTracks().forEach(track => remoteStream.addTrack(track));
