@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import {
-  collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, serverTimestamp
+  collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const ICE_CONFIG = {
@@ -217,7 +217,13 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     if (currentCall || handlingIncoming) return;
     handlingIncoming = true;
     try {
-      await updateDoc(callRef, { answeredByUid: user.uid, answeredByName: currentName, status: "connecting" });
+      const claimed = await runTransaction(db, async transaction => {
+        const latest = await transaction.get(callRef);
+        if (!latest.exists() || latest.data().status !== "ringing" || latest.data().answeredByUid) return false;
+        transaction.update(callRef, { answeredByUid: user.uid, answeredByName: currentName, status: "connecting" });
+        return true;
+      });
+      if (!claimed) { incomingCard.remove(); return; }
       currentCall = callRef;
       await preparePeer(callRef, false, data.mediaType, data.callerName || "مشارك");
       await currentPeer.setRemoteDescription(new RTCSessionDescription(data.offer));
@@ -273,7 +279,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       reject.type = "button"; reject.textContent = "رفض";
       reject.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#a83232;color:#fff;font:800 12px Cairo,sans-serif";
       accept.onclick = () => acceptCall(callRef, data, card);
-      reject.onclick = async () => { try { await updateDoc(callRef, { status: "rejected" }); } catch (error) { console.warn(error); } card.remove(); };
+      reject.onclick = () => { card.remove(); };
       card.append(label, accept, reject);
       bar.append(card);
     });
