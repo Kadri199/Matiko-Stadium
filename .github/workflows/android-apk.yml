@@ -7,6 +7,9 @@ on:
       - 'package.json'
       - 'app-icon.jpg'
       - 'team.js'
+      - 'admin.js'
+      - 'webrtc-calls.js'
+      - 'firestore.rules'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 permissions:
@@ -38,6 +41,22 @@ jobs:
           printf '<!doctype html><html><head><meta charset="utf-8"></head><body>Matiko Stadium</body></html>' > www/index.html
           npx cap add android
           npx cap sync android
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          permissions = [
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+          ]
+          for permission in permissions:
+              tag = f'<uses-permission android:name="{permission}" />'
+              if tag not in text:
+                  text = text.replace("</manifest>", f"    {tag}\\n</manifest>")
+          manifest.write_text(text, encoding="utf-8")
+          print("Added Android camera and microphone permissions for WebRTC calls.")
+          PY
           python -m pip install --quiet pillow
           python - <<'PY'
           from pathlib import Path
