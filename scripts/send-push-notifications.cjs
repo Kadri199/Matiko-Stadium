@@ -419,7 +419,7 @@ async function sendEventPush(eventType, data) {
           data: {
             notificationId: notificationRef.id,
             type: event.type,
-            url: uid === OWNER_UID ? "/admin.html" : "/team.html"
+            url: uid === OWNER_UID ? "/Matiko-Stadium/admin.html" : "/Matiko-Stadium/team.html"
           },
           android: {
             priority: "high",
