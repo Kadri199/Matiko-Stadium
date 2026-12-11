@@ -472,31 +472,13 @@ async function sendEventPush(eventType, data) {
 
 async function main() {
   const eventType = String(process.env.EVENT_TYPE || "").trim();
-  if (eventType) {
-    let eventData = {};
-    try { eventData = JSON.parse(process.env.EVENT_DATA || "{}"); }
-    catch { throw new Error("EVENT_DATA must be valid JSON."); }
-    await sendEventPush(eventType, eventData);
-    return;
+  if (!eventType) {
+    throw new Error("EVENT_TYPE is required. Matiko notifications are event-only; collection scans are disabled.");
   }
-
-  const startedAt = Date.now();
-  const newNotifications = await processNewNotifications(startedAt);
-  const retriedNotifications = await processDueRetries(Date.now());
-
-  console.log(
-    "Push run complete. " +
-    "New notifications scanned: " + newNotifications + ". " +
-    "Due retries scanned: " + retriedNotifications + ". " +
-    "Notifications processed: " + stats.scanned + ". " +
-    "Notifications attempted: " + stats.attemptedNotifications + ". " +
-    "Successful device deliveries: " + stats.successfulDeviceDeliveries + ". " +
-    "No device token: " + stats.noDeviceToken + ". " +
-    "Missing recipient UID: " + stats.missingRecipient + ". " +
-    "Old/invalid notifications skipped: " + stats.skipped + ". " +
-    "Failed device attempts: " + stats.failedDeviceAttempts + ". " +
-    "FCM errors: " + JSON.stringify(stats.fcmErrors) + "."
-  );
+  let eventData = {};
+  try { eventData = JSON.parse(process.env.EVENT_DATA || "{}"); }
+  catch { throw new Error("EVENT_DATA must be valid JSON."); }
+  await sendEventPush(eventType, eventData);
 }
 
 main().catch(error => {
