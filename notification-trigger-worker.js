@@ -39,7 +39,7 @@ export default {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
     const authorization = request.headers.get("Authorization") || "";
-    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) return json({ error: "Firebase sign-in required" }, 401);
     if (!env.FIREBASE_WEB_API_KEY || !env.GITHUB_TOKEN) {
       return json({ error: "Notification bridge secrets are not configured" }, 503);
