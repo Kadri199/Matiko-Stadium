@@ -197,7 +197,287 @@ async function processDueRetries(now) {
   return snapshot.size;
 }
 
+
+const OWNER_UID = "hU0pqkyVYMYhBQ5GBAPHcHemph23";
+
+function normalizeTeamName(value) {
+  return String(value || "").normalize("NFKC")
+    .replace(/[\\u064B-\\u065F\\u0670ـ]/g, "")
+    .replace(/\\s+/g, "")
+    .toLowerCase();
+}
+
+function timeDescription(value) {
+  const parts = String(value || "").split(/[–—-]/).map(part => part.trim()).filter(Boolean);
+  return parts.length >= 2 ? "من " + parts[0] + " إلى " + parts[1] : "الساعة " + String(value || "—");
+}
+
+async function getRegisteredTeams() {
+  const snapshot = await db.collection("users").where("role", "==", "team").get();
+  return snapshot.docs.map(item => ({ uid: item.id, ...item.data() }));
+}
+
+async function buildEventNotification(eventType, data) {
+  const actorUid = String(data.actorUid || "");
+  const sourceId = String(data.sourceId || "");
+  const bookingId = String(data.bookingId || "");
+  const challengeId = String(data.challengeId || "");
+  const newsId = String(data.newsId || "");
+  const status = String(data.status || "");
+  const previousStatus = String(data.previousStatus || "");
+  const isOwner = actorUid === OWNER_UID;
+
+  if (!actorUid) throw new Error("Event is missing the authenticated actor UID.");
+
+  if (eventType === "team_registered") {
+    if (sourceId !== actorUid) throw new Error("Team registration actor does not match the new profile.");
+    const profile = await db.collection("users").doc(sourceId).get();
+    if (!profile.exists || profile.data().role !== "team") throw new Error("New team profile was not found.");
+    return {
+      recipients: [OWNER_UID],
+      title: "👤 تسجيل فريق جديد",
+      body: (profile.data().fullName || "فريق جديد") + " أنشأ حساباً جديداً في Matiko Stadium.",
+      type: "team_registered",
+      bookingId: ""
+    };
+  }
+
+  if (eventType === "booking_requested") {
+    const booking = await db.collection("bookings").doc(bookingId).get();
+    if (!booking.exists) throw new Error("Booking request was not found.");
+    const item = booking.data();
+    if (item.teamUid !== actorUid || item.status !== "pending") throw new Error("Booking request does not belong to the signed-in team or is no longer pending.");
+    const recipients = [OWNER_UID];
+    if (item.opponentUid && item.opponentUid !== actorUid) recipients.push(item.opponentUid);
+    return {
+      recipients,
+      title: "📅 طلب حجز جديد",
+      body: (item.teamName || "فريق") + " يطلب حجز مباراة ضد " + (item.opponentName || "فريق") +
+        " يوم " + (item.day || "—") + " " + timeDescription(item.time) + ".",
+      type: "booking_request",
+      bookingId
+    };
+  }
+
+  if (eventType === "challenge_published") {
+    const challenge = await db.collection("challenges").doc(challengeId).get();
+    if (!challenge.exists) throw new Error("Published challenge was not found.");
+    const item = challenge.data();
+    if (item.teamUid !== actorUid || item.status !== "open") throw new Error("Challenge does not belong to the signed-in team or is not open.");
+    const teams = await getRegisteredTeams();
+    return {
+      recipients: [OWNER_UID, ...teams.filter(team => team.uid !== actorUid).map(team => team.uid)],
+      title: "🏆 تحدٍ جديد",
+      body: (item.teamName || "فريق") + " نشر تحدياً ليوم " + (item.day || "—") +
+        " على الساعة " + (item.time || "—") + ".",
+      type: "challenge_new",
+      bookingId: ""
+    };
+  }
+
+  if (eventType === "admin_booking_created") {
+    if (!isOwner) throw new Error("Only the stadium owner can publish a direct booking.");
+    const booking = await db.collection("bookings").doc(bookingId).get();
+    if (!booking.exists) throw new Error("Admin booking was not found.");
+    const item = booking.data();
+    if (item.teamUid !== "admin" || item.status !== "approved" || item.createdBy !== "owner") {
+      throw new Error("This is not a confirmed admin-created booking.");
+    }
+    const teams = await getRegisteredTeams();
+    const wanted = new Set([normalizeTeamName(item.teamName), normalizeTeamName(item.opponentName)].filter(Boolean));
+    const recipients = teams.filter(team => wanted.has(normalizeTeamName(team.fullName))).map(team => team.uid);
+    return {
+      recipients,
+      title: "⚽ تم حجز موعد مباراة",
+      body: "حُجز يوم " + (item.day || "—") + " " + timeDescription(item.time) +
+        " لمباراة " + (item.teamName || "الفريق الأول") + " × " + (item.opponentName || "الفريق الثاني") + ".",
+      type: "admin_booking_created",
+      bookingId
+    };
+  }
+
+  if (eventType === "news_published") {
+    if (!isOwner) throw new Error("Only the stadium owner can publish news.");
+    const news = await db.collection("news").doc(newsId).get();
+    if (!news.exists) throw new Error("Published news item was not found.");
+    const teams = await getRegisteredTeams();
+    return {
+      recipients: teams.map(team => team.uid),
+      title: "📰 خبر جديد في Matiko Stadium",
+      body: String(news.data().title || "تم نشر خبر جديد").slice(0, 300),
+      type: "news",
+      bookingId: "",
+      newsId
+    };
+  }
+
+  if (eventType === "booking_decision") {
+    if (!isOwner) throw new Error("Only the stadium owner can decide a booking.");
+    if (!["approved", "rejected"].includes(status)) throw new Error("Invalid booking decision.");
+    const booking = await db.collection("bookings").doc(bookingId).get();
+    if (!booking.exists) throw new Error("Booking was not found.");
+    const item = booking.data();
+    if (item.status !== status || item.teamUid === "admin") {
+      throw new Error("Booking status does not match this decision event.");
+    }
+    const recipients = [item.teamUid, item.opponentUid].filter(uid => uid && uid !== "admin");
+    const cancelled = status === "rejected" && previousStatus === "approved";
+    return {
+      recipients,
+      title: status === "approved" ? "✅ تمت الموافقة على الحجز" :
+        (cancelled ? "⚠️ تم إلغاء الموافقة على الحجز" : "❌ لم تتم الموافقة على الحجز"),
+      body: (cancelled ? "تم إلغاء الموافقة على " : status === "approved" ? "تمت الموافقة على " : "تم رفض ") +
+        "حجز مباراة " + (item.teamName || "فريق") + " × " + (item.opponentName || "الفريق المنافس") +
+        " يوم " + (item.day || "—") + " " + timeDescription(item.time) + ".",
+      type: status === "approved" ? "booking_approved" : "booking_rejected",
+      bookingId
+    };
+  }
+
+  throw new Error("Unsupported event type: " + eventType);
+}
+
+async function sendEventPush(eventType, data) {
+  const eventId = String(data.eventId || "");
+  if (!/^[A-Za-z0-9_-]{12,100}$/.test(eventId)) throw new Error("Missing or invalid event ID.");
+
+  const eventRef = db.collection("notificationEvents").doc(eventId);
+  const claimed = await db.runTransaction(async transaction => {
+    const existing = await transaction.get(eventRef);
+    if (existing.exists) {
+      const old = existing.data();
+      if (old.status === "completed") return false;
+      const started = old.startedAt && old.startedAt.toMillis ? old.startedAt.toMillis() : 0;
+      if (old.status === "processing" && Date.now() - started < 5 * 60 * 1000) return false;
+    }
+    transaction.set(eventRef, {
+      eventType,
+      actorUid: String(data.actorUid || ""),
+      status: "processing",
+      startedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    return true;
+  });
+  if (!claimed) {
+    console.log("Duplicate or already-processing event skipped:", eventId);
+    return;
+  }
+
+  try {
+    const event = await buildEventNotification(eventType, data);
+    const recipients = [...new Set(event.recipients)].filter(uid => typeof uid === "string" && uid);
+    let successfulDeliveries = 0;
+    let notificationRecords = 0;
+    let noDeviceTokens = 0;
+    const invalidCodes = new Set([
+      "messaging/invalid-registration-token",
+      "messaging/registration-token-not-registered"
+    ]);
+
+    for (const uid of recipients) {
+      const notificationRef = db.collection("notifications").doc(eventId + "_" + uid);
+      const existingNotification = await notificationRef.get();
+      if (!existingNotification.exists) {
+        const record = {
+          userUid: uid,
+          title: event.title,
+          body: event.body,
+          type: event.type,
+          bookingId: event.bookingId || "",
+          read: false,
+          createdAt: FieldValue.serverTimestamp(),
+          eventId
+        };
+        if (event.newsId) record.newsId = event.newsId;
+        await notificationRef.create(record);
+        notificationRecords++;
+      }
+
+      const saved = existingNotification.exists ? existingNotification.data() : {};
+      if (saved.pushSentAt) continue;
+
+      const tokenSnapshot = await db.collection("users").doc(uid).collection("deviceTokens").get();
+      const tokens = tokenSnapshot.docs.map(tokenDoc => ({
+        id: tokenDoc.id,
+        ref: tokenDoc.ref,
+        token: String(tokenDoc.data().token || tokenDoc.id)
+      })).filter(item => item.token);
+
+      if (!tokens.length) {
+        noDeviceTokens++;
+        await notificationRef.set({ pushNoDeviceTokenAt: FieldValue.serverTimestamp() }, { merge: true });
+        continue;
+      }
+
+      for (let offset = 0; offset < tokens.length; offset += 500) {
+        const batch = tokens.slice(offset, offset + 500);
+        const response = await messaging.sendEachForMulticast({
+          tokens: batch.map(item => item.token),
+          notification: { title: event.title, body: event.body },
+          data: {
+            notificationId: notificationRef.id,
+            type: event.type,
+            url: uid === OWNER_UID ? "/admin.html" : "/team.html"
+          },
+          android: {
+            priority: "high",
+            notification: { sound: "default" }
+          }
+        });
+        successfulDeliveries += response.successCount;
+        const invalidDeletes = [];
+        response.responses.forEach((result, index) => {
+          if (!result.success && invalidCodes.has(String(result.error && result.error.code || ""))) {
+            invalidDeletes.push(batch[index].ref.delete());
+          }
+        });
+        if (invalidDeletes.length) await Promise.all(invalidDeletes);
+      }
+
+      if (successfulDeliveries > 0) {
+        await notificationRef.set({
+          pushSentAt: FieldValue.serverTimestamp(),
+          pushSuccessCount: successfulDeliveries
+        }, { merge: true });
+      }
+    }
+
+    await eventRef.set({
+      status: "completed",
+      recipientCount: recipients.length,
+      notificationRecords,
+      successfulDeviceDeliveries: successfulDeliveries,
+      recipientsWithoutDeviceTokens: noDeviceTokens,
+      completedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    console.log("Event push complete:", JSON.stringify({
+      eventType, eventId, recipients: recipients.length,
+      notificationRecords, successfulDeviceDeliveries: successfulDeliveries,
+      recipientsWithoutDeviceTokens: noDeviceTokens
+    }));
+  } catch (error) {
+    await eventRef.set({
+      status: "failed",
+      error: String(error && error.message || error).slice(0, 500),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    throw error;
+  }
+}
+
 async function main() {
+  const eventType = String(process.env.EVENT_TYPE || "").trim();
+  if (eventType) {
+    let eventData = {};
+    try { eventData = JSON.parse(process.env.EVENT_DATA || "{}"); }
+    catch { throw new Error("EVENT_DATA must be valid JSON."); }
+    await sendEventPush(eventType, eventData);
+    return;
+  }
+
   const startedAt = Date.now();
   const newNotifications = await processNewNotifications(startedAt);
   const retriedNotifications = await processDueRetries(Date.now());
