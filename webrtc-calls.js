@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
 import {
-  collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, serverTimestamp, runTransaction
+  collection, collectionGroup, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const ICE_CONFIG = {
@@ -37,13 +37,77 @@ async function getCallIceConfig() {
 
 const activeChats = new Set();
 
-export function attachChatCalling({ form, basePath, participantUids = [], currentName = "مشارك", title = "محادثة" }) {
+
+const globalIncomingCards = new Set();
+let ringtoneContext = null;
+let ringtoneTimer = null;
+const ringingCallIds = new Set();
+
+function primeRingtoneAudio() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!ringtoneContext) ringtoneContext = new AudioContextClass();
+    if (ringtoneContext.state === "suspended") ringtoneContext.resume().catch(() => {});
+  } catch (error) {
+    console.warn("Call ringtone audio is unavailable:", error);
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", primeRingtoneAudio, { once: true, capture: true });
+  document.addEventListener("keydown", primeRingtoneAudio, { once: true, capture: true });
+}
+
+function playRingtoneBurst() {
+  if (!ringingCallIds.size) return;
+  primeRingtoneAudio();
+  if (!ringtoneContext || ringtoneContext.state !== "running") return;
+  const start = ringtoneContext.currentTime + 0.03;
+  // Three clear double-tone pulses: ring-ring-ring, followed by a short pause.
+  [0, 0.43, 0.86].forEach(offset => {
+    [440, 480].forEach(frequency => {
+      const oscillator = ringtoneContext.createOscillator();
+      const gain = ringtoneContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start + offset);
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.linearRampToValueAtTime(0.12, start + offset + 0.025);
+      gain.gain.setValueAtTime(0.12, start + offset + 0.19);
+      gain.gain.linearRampToValueAtTime(0.0001, start + offset + 0.24);
+      oscillator.connect(gain);
+      gain.connect(ringtoneContext.destination);
+      oscillator.start(start + offset);
+      oscillator.stop(start + offset + 0.25);
+    });
+  });
+}
+
+function startIncomingRingtone(callId) {
+  ringingCallIds.add(callId);
+  primeRingtoneAudio();
+  if (!ringtoneTimer) {
+    playRingtoneBurst();
+    ringtoneTimer = setInterval(playRingtoneBurst, 2900);
+  }
+}
+
+function stopIncomingRingtone(callId) {
+  ringingCallIds.delete(callId);
+  if (!ringingCallIds.size && ringtoneTimer) {
+    clearInterval(ringtoneTimer);
+    ringtoneTimer = null;
+  }
+}
+
+export function attachChatCalling({ form, basePath, participantUids = [], currentName = "مشارك", title = "محادثة", incomingOnly = false }) {
   const user = auth.currentUser;
-  if (!form || !user?.uid || !Array.isArray(basePath) || !basePath.length) return;
+  if ((!form && !incomingOnly) || !user?.uid || !Array.isArray(basePath) || !basePath.length) return;
   const chatKey = basePath.join("/");
   const instanceKey = chatKey + ":" + user.uid;
-  if (activeChats.has(instanceKey)) return;
-  activeChats.add(instanceKey);
+  const activeKey = instanceKey + (incomingOnly ? ":incoming" : "");
+  if (activeChats.has(activeKey)) return;
+  activeChats.add(activeKey);
 
   const members = [...new Set([user.uid, ...participantUids].filter(Boolean))];
   const callsRef = collection(db, ...basePath, "calls");
@@ -76,7 +140,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   callButton.onclick = () => {
     choiceBox.style.display = choiceBox.style.display === "flex" ? "none" : "flex";
   };
-  form.append(bar);
+  if (!incomingOnly) form.append(bar);
 
   let currentCall = null;
   let currentPeer = null;
@@ -311,6 +375,8 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       watchCurrentCall(callRef, false);
       incomingCard.remove();
       incomingCards.delete(callRef.id);
+      globalIncomingCards.delete(callRef.id);
+      stopIncomingRingtone(callRef.id);
       setStatus("تم قبول المكالمة.");
     } catch (error) {
       console.error("Accept call failed:", error);
@@ -349,6 +415,12 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     callDocStop?.(); callDocStop = null;
     candidateStop?.(); candidateStop = null;
     currentPeer?.close(); currentPeer = null;
+    for (const [callId, card] of incomingCards) {
+      card.remove();
+      globalIncomingCards.delete(callId);
+      stopIncomingRingtone(callId);
+    }
+    incomingCards.clear();
     localStream?.getTracks().forEach(track => track.stop()); localStream = null;
     remoteStream = null; remoteCandidateQueue = [];
     mediaUi?.close(); mediaUi = null;
@@ -360,8 +432,14 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       if (!["added", "modified"].includes(change.type)) return;
       const data = change.doc.data();
       if (data.callerUid === user.uid) return;
-      if (data.status !== "ringing") { incomingCards.get(change.doc.id)?.remove(); incomingCards.delete(change.doc.id); return; }
-      if (!data.offer || currentCall || incomingCards.has(change.doc.id)) return;
+      if (data.status !== "ringing") {
+        incomingCards.get(change.doc.id)?.remove();
+        incomingCards.delete(change.doc.id);
+        globalIncomingCards.delete(change.doc.id);
+        stopIncomingRingtone(change.doc.id);
+        return;
+      }
+      if (!data.offer || currentCall || incomingCards.has(change.doc.id) || globalIncomingCards.has(change.doc.id)) return;
       const callRef = doc(callsRef, change.doc.id);
       const card = document.createElement("div");
       card.dir = "rtl";
@@ -382,6 +460,8 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
           await updateDoc(callRef, { status: "rejected" });
           card.remove();
           incomingCards.delete(change.doc.id);
+          globalIncomingCards.delete(change.doc.id);
+          stopIncomingRingtone(change.doc.id);
         } catch (error) {
           console.error("Reject call failed:", error);
           reject.disabled = false;
@@ -391,6 +471,8 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       card.append(label, accept, reject);
       document.body.append(card);
       incomingCards.set(change.doc.id, card);
+      globalIncomingCards.add(change.doc.id);
+      startIncomingRingtone(change.doc.id);
     });
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
 
@@ -399,9 +481,51 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   setStatus("جاهز للاتصال. اسمح باستخدام الميكروفون أو الكاميرا عند الطلب.");
   return () => {
     incomingStop?.(); incomingStop = null;
-    activeChats.delete(instanceKey);
+    activeChats.delete(activeKey);
     if (currentCall) endCall(true).catch(console.warn);
     else cleanupCall().catch(console.warn);
     bar.remove();
+  };
+}
+
+
+// Keep incoming-call alerts alive across the whole signed-in screen, not only
+// while a particular conversation window is open. Each call still uses the
+// existing per-conversation WebRTC acceptance and media setup.
+export function attachGlobalIncomingCallListener({ user = auth.currentUser, currentName = "مشارك" } = {}) {
+  if (!user?.uid) return () => {};
+  const conversationDisposers = new Map();
+  const callsQuery = query(
+    collectionGroup(db, "calls"),
+    where("participantUids", "array-contains", user.uid)
+  );
+  const stop = onSnapshot(callsQuery, snapshot => {
+    snapshot.docChanges().forEach(change => {
+      const data = change.doc.data();
+      if (data.callerUid === user.uid || data.status !== "ringing" || !data.offer) return;
+      const segments = change.doc.ref.path.split("/");
+      if (segments.length !== 4 || segments[2] !== "calls") return;
+      const basePath = segments.slice(0, 2);
+      const conversationKey = basePath.join("/");
+      if (conversationDisposers.has(conversationKey)) return;
+      const detachedForm = document.createElement("form");
+      const dispose = attachChatCalling({
+        form: detachedForm,
+        basePath,
+        participantUids: data.participantUids || [],
+        currentName,
+        title: "مكالمة واردة",
+        incomingOnly: true
+      });
+      if (dispose) conversationDisposers.set(conversationKey, dispose);
+    });
+  }, error => console.error("Global incoming-call listener failed:", error));
+  return () => {
+    stop();
+    conversationDisposers.forEach(dispose => {
+      try { dispose(); } catch (error) { console.warn(error); }
+    });
+    conversationDisposers.clear();
+    ringingCallIds.forEach(stopIncomingRingtone);
   };
 }
