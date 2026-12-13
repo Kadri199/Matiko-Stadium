@@ -18,7 +18,8 @@ const ALLOWED_EVENTS = {
   admin_booking_created: "owner",
   news_published: "owner",
   booking_decision: "owner",
-  call_invite: "any"
+  call_invite: "any",
+  chat_message: "any"
 };
 
 function json(data, status = 200) {
@@ -128,6 +129,7 @@ export default {
     copyString("chatCollection", 60);
     copyString("chatId", 140);
     copyString("callId", 140);
+    copyString("messageId", 140);
 
     if (!/^[A-Za-z0-9_-]{12,100}$/.test(eventData.eventId)) {
       return json({ error: "A valid event ID is required" }, 400);
@@ -139,7 +141,8 @@ export default {
       admin_booking_created: ["bookingId"],
       news_published: ["newsId"],
       booking_decision: ["bookingId", "status"],
-      call_invite: ["chatCollection", "chatId", "callId"]
+      call_invite: ["chatCollection", "chatId", "callId"],
+      chat_message: ["chatCollection", "chatId", "messageId"]
     }[eventType];
     if (requiredFields.some(key => !eventData[key])) {
       return json({ error: "Missing event reference" }, 400);
