@@ -37,7 +37,9 @@ function json(data, status = 200) {
 
 export default {
   async fetch(request, env) {
+    const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return json({ ok: true });
+    if (request.method === "GET" && pathname === "/health") return json({ ok: true, service: "matiko-stadium-push-trigger", version: "2026-12-13-chat-push-v2", chatMessagePush: true });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
     const authorization = request.headers.get("Authorization") || "";
@@ -68,7 +70,6 @@ export default {
       return json({ error: "Could not verify Firebase sign-in" }, 502);
     }
 
-    const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     if (pathname === "/turn-credentials") {
       if (!env.TURNIX_API_TOKEN) return json({ error: "TURN service is not configured" }, 503);
       let turnResponse;
@@ -157,6 +158,7 @@ export default {
 
     const repository = env.GITHUB_REPOSITORY || REPOSITORY;
     const workflow = env.GITHUB_WORKFLOW_ID || "push-notifications.yml";
+    console.log("Dispatching Matiko notification workflow:", JSON.stringify({ eventType, eventId: eventData.eventId, actorUid: identity.uid }));
     const response = await fetch(
       "https://api.github.com/repos/" + repository +
       "/actions/workflows/" + encodeURIComponent(workflow) + "/dispatches",
@@ -182,8 +184,9 @@ export default {
     if (response.status !== 204) {
       const detail = await response.text();
       console.error("GitHub workflow dispatch failed:", response.status, detail);
-      return json({ error: "Could not start notification workflow" }, 502);
+      return json({ error: "Could not start notification workflow", githubStatus: response.status, eventId: eventData.eventId }, 502);
     }
-    return json({ ok: true, queued: true }, 202);
+    console.log("Matiko notification workflow queued:", eventData.eventId, eventType);
+    return json({ ok: true, queued: true, eventId: eventData.eventId }, 202);
   }
 };
