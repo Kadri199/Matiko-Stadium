@@ -646,5 +646,6 @@ onAuthStateChanged(auth,async user=>{
     $("teamEmail").textContent=user.email||"";
     showMessage("pageMessage","تم تسجيل الدخول بنجاح.");
     await Promise.all([loadChallenges(),loadTeamMatches()]);
+    await openIncomingCallFromNotification();
   }catch(e){showMessage("pageMessage","تعذر تحميل ملف الفريق: "+e.message,true);}
 });
