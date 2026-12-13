@@ -247,7 +247,620 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly(["participantUids","participantNames","hiddenFor","createdAt","updatedAt"]);
-      allow read: if isConversationParticipant();
+      // Allow a signed-in participant to check the deterministic pair document
+      // before it exists; actual existing conversation data remains participant-only.
+      allow get: if signedIn()
+        && (conversationId.matches('^' + request.auth.uid + '__.+
+      allow update: if isConversationParticipant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
+        && request.resource.data.hiddenFor is list
+        && request.resource.data.hiddenFor.hasOnly(resource.data.participantUids)
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+    match /teamConversations/{conversationId}/messages/{messageId} {
+      function canUseTeamConversation() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+      }
+      allow read: if canUseTeamConversation();
+      allow create: if canUseTeamConversation()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly(["senderUid","senderName","text","createdAt"]);
+      allow update, delete: if false;
+    }
+
+    match /teamConversations/{conversationId}/calls/{callId} {
+      function canUseTeamDirectCalls() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+      }
+      function validTeamDirectCallCreate() {
+        let participants = get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids == participants
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseTeamDirectCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseTeamDirectCalls() && validTeamDirectCallCreate();
+      allow update: if canUseTeamDirectCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseTeamCallerCandidates() {
+          let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
+          return canUseTeamDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseTeamCallerCandidates();
+        allow create: if canUseTeamCallerCandidates()
+          && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseTeamCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
+          return canUseTeamDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseTeamCalleeCandidates();
+        allow create: if canUseTeamCalleeCandidates()
+          && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // WebRTC call signalling: access follows the existing chat participants.
+    match /challenges/{challengeId}/calls/{callId} {
+      function canUseChallengeCalls() {
+        let challenge = get(/databases/$(database)/documents/challenges/$(challengeId)).data;
+        return isOwner() || (signedIn() && challenge.status == "accepted"
+          && (challenge.teamUid == request.auth.uid || challenge.acceptedByUid == request.auth.uid));
+      }
+      function validChallengeCallCreate() {
+        let challenge = get(/databases/$(database)/documents/challenges/$(challengeId)).data;
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids is list
+          && request.auth.uid in request.resource.data.participantUids
+          && request.resource.data.participantUids.hasOnly(["hU0pqkyVYMYhBQ5GBAPHcHemph23", challenge.teamUid, challenge.acceptedByUid])
+          && request.resource.data.mediaType in ["audio", "video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseChallengeCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseChallengeCalls() && validChallengeCallCreate();
+      allow update: if canUseChallengeCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseCallerCandidates() {
+          let call = get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data;
+          return canUseChallengeCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseCallerCandidates();
+        allow create: if canUseCallerCandidates()
+          && get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data;
+          return canUseChallengeCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseCalleeCandidates();
+        allow create: if canUseCalleeCandidates()
+          && get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /adminConversations/{teamUid}/calls/{callId} {
+      function canUseDirectCalls() {
+        return isOwner() || (signedIn() && request.auth.uid == teamUid
+          && get(/databases/$(database)/documents/users/$(teamUid)).data.role == "team");
+      }
+      function validDirectCallCreate() {
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids is list
+          && request.resource.data.participantUids.hasAll(["hU0pqkyVYMYhBQ5GBAPHcHemph23", teamUid])
+          && request.resource.data.participantUids.hasOnly(["hU0pqkyVYMYhBQ5GBAPHcHemph23", teamUid])
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseDirectCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseDirectCalls() && validDirectCallCreate();
+      allow update: if canUseDirectCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseDirectCallerCandidates() {
+          let call = get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data;
+          return canUseDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseDirectCallerCandidates();
+        allow create: if canUseDirectCallerCandidates()
+          && get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseDirectCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data;
+          return canUseDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseDirectCalleeCandidates();
+        allow create: if canUseDirectCalleeCandidates()
+          && get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /adminGroupConversations/{groupId}/calls/{callId} {
+      function canUseGroupCalls() {
+        return isOwner() || (signedIn()
+          && exists(/databases/$(database)/documents/adminGroupConversations/$(groupId))
+          && request.auth.uid in get(/databases/$(database)/documents/adminGroupConversations/$(groupId)).data.participantUids);
+      }
+      function validGroupCallCreate() {
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids is list
+          && request.auth.uid in request.resource.data.participantUids
+          && request.resource.data.participantUids.size() <= 4
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseGroupCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseGroupCalls() && validGroupCallCreate();
+      allow update: if canUseGroupCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseGroupCallerCandidates() {
+          let call = get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data;
+          return canUseGroupCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseGroupCallerCandidates();
+        allow create: if canUseGroupCallerCandidates()
+          && get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseGroupCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data;
+          return canUseGroupCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseGroupCalleeCandidates();
+        allow create: if canUseGroupCalleeCandidates()
+          && get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Everything else remains closed until its data model and permissions
+    // are implemented deliberately.
+    // Private in-profile notifications: owner creates them; each team reads and marks only its own.
+    match /notifications/{notificationId} {
+      allow create: if (
+          isOwner()
+          || (
+            signedIn()
+            && request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "team"
+            && request.resource.data.type in ["booking_request","challenge_new","challenge_accepted"]
+          )
+          || (
+            signedIn()
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "team"
+            && request.resource.data.type == "chat_first_message"
+            && request.resource.data.senderUid == request.auth.uid
+            && (
+              (
+                request.resource.data.chatType == "adminDirect"
+                && request.resource.data.chatId == request.auth.uid
+                && request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+              )
+              ||
+              (
+                request.resource.data.chatType == "adminGroup"
+                && exists(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId))
+                && request.auth.uid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
+                && request.resource.data.userUid != request.auth.uid
+                && (
+                  request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+                  || request.resource.data.userUid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
+                )
+              )
+              ||
+              (
+                request.resource.data.chatType == "challenge"
+                && exists(/databases/$(database)/documents/challenges/$(request.resource.data.chatId))
+                && get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.status == "accepted"
+                && (
+                  get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.teamUid == request.auth.uid
+                  || get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.acceptedByUid == request.auth.uid
+                )
+                && request.resource.data.userUid != request.auth.uid
+                && (
+                  request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+                  || request.resource.data.userUid == get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.teamUid
+                  || request.resource.data.userUid == get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.acceptedByUid
+                )
+              )
+            )
+          )
+        )
+        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt","chatType","chatId","senderUid","newsId"])
+        && request.resource.data.userUid is string
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.type is string
+        && request.resource.data.bookingId is string
+        && request.resource.data.read == false
+        && request.resource.data.createdAt is timestamp
+        && (
+          request.resource.data.type != "chat_first_message"
+          || (
+            request.resource.data.chatType in ["adminDirect","adminGroup","challenge"]
+            && request.resource.data.chatId is string
+            && request.resource.data.senderUid is string
+          )
+        );
+      allow read: if isOwner() || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
+      // Owner can mark own admin notifications as read and schedule their cleanup.
+      // Teams may still update only the read flag on their own notifications.
+      allow update: if (
+          isOwner()
+          && resource.data.userUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "read","isRead","seen","status","readAt","deleteAfter"
+          ])
+          && request.resource.data.read is bool
+        )
+        || (
+          signedIn()
+          && resource.data.userUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+          && request.resource.data.read is bool
+        );
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+})
+          || conversationId.matches('^.+__' + request.auth.uid + '
+      allow update: if isConversationParticipant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
+        && request.resource.data.hiddenFor is list
+        && request.resource.data.hiddenFor.hasOnly(resource.data.participantUids)
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+    match /teamConversations/{conversationId}/messages/{messageId} {
+      function canUseTeamConversation() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+      }
+      allow read: if canUseTeamConversation();
+      allow create: if canUseTeamConversation()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly(["senderUid","senderName","text","createdAt"]);
+      allow update, delete: if false;
+    }
+
+    match /teamConversations/{conversationId}/calls/{callId} {
+      function canUseTeamDirectCalls() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+      }
+      function validTeamDirectCallCreate() {
+        let participants = get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids == participants
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseTeamDirectCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseTeamDirectCalls() && validTeamDirectCallCreate();
+      allow update: if canUseTeamDirectCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseTeamCallerCandidates() {
+          let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
+          return canUseTeamDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseTeamCallerCandidates();
+        allow create: if canUseTeamCallerCandidates()
+          && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseTeamCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
+          return canUseTeamDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseTeamCalleeCandidates();
+        allow create: if canUseTeamCalleeCandidates()
+          && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // WebRTC call signalling: access follows the existing chat participants.
+    match /challenges/{challengeId}/calls/{callId} {
+      function canUseChallengeCalls() {
+        let challenge = get(/databases/$(database)/documents/challenges/$(challengeId)).data;
+        return isOwner() || (signedIn() && challenge.status == "accepted"
+          && (challenge.teamUid == request.auth.uid || challenge.acceptedByUid == request.auth.uid));
+      }
+      function validChallengeCallCreate() {
+        let challenge = get(/databases/$(database)/documents/challenges/$(challengeId)).data;
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids is list
+          && request.auth.uid in request.resource.data.participantUids
+          && request.resource.data.participantUids.hasOnly(["hU0pqkyVYMYhBQ5GBAPHcHemph23", challenge.teamUid, challenge.acceptedByUid])
+          && request.resource.data.mediaType in ["audio", "video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseChallengeCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseChallengeCalls() && validChallengeCallCreate();
+      allow update: if canUseChallengeCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseCallerCandidates() {
+          let call = get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data;
+          return canUseChallengeCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseCallerCandidates();
+        allow create: if canUseCallerCandidates()
+          && get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data;
+          return canUseChallengeCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseCalleeCandidates();
+        allow create: if canUseCalleeCandidates()
+          && get(/databases/$(database)/documents/challenges/$(challengeId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /adminConversations/{teamUid}/calls/{callId} {
+      function canUseDirectCalls() {
+        return isOwner() || (signedIn() && request.auth.uid == teamUid
+          && get(/databases/$(database)/documents/users/$(teamUid)).data.role == "team");
+      }
+      function validDirectCallCreate() {
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids is list
+          && request.resource.data.participantUids.hasAll(["hU0pqkyVYMYhBQ5GBAPHcHemph23", teamUid])
+          && request.resource.data.participantUids.hasOnly(["hU0pqkyVYMYhBQ5GBAPHcHemph23", teamUid])
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseDirectCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseDirectCalls() && validDirectCallCreate();
+      allow update: if canUseDirectCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseDirectCallerCandidates() {
+          let call = get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data;
+          return canUseDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseDirectCallerCandidates();
+        allow create: if canUseDirectCallerCandidates()
+          && get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseDirectCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data;
+          return canUseDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseDirectCalleeCandidates();
+        allow create: if canUseDirectCalleeCandidates()
+          && get(/databases/$(database)/documents/adminConversations/$(teamUid)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /adminGroupConversations/{groupId}/calls/{callId} {
+      function canUseGroupCalls() {
+        return isOwner() || (signedIn()
+          && exists(/databases/$(database)/documents/adminGroupConversations/$(groupId))
+          && request.auth.uid in get(/databases/$(database)/documents/adminGroupConversations/$(groupId)).data.participantUids);
+      }
+      function validGroupCallCreate() {
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids is list
+          && request.auth.uid in request.resource.data.participantUids
+          && request.resource.data.participantUids.size() <= 4
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseGroupCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseGroupCalls() && validGroupCallCreate();
+      allow update: if canUseGroupCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseGroupCallerCandidates() {
+          let call = get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data;
+          return canUseGroupCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseGroupCallerCandidates();
+        allow create: if canUseGroupCallerCandidates()
+          && get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseGroupCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data;
+          return canUseGroupCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseGroupCalleeCandidates();
+        allow create: if canUseGroupCalleeCandidates()
+          && get(/databases/$(database)/documents/adminGroupConversations/$(groupId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Everything else remains closed until its data model and permissions
+    // are implemented deliberately.
+    // Private in-profile notifications: owner creates them; each team reads and marks only its own.
+    match /notifications/{notificationId} {
+      allow create: if (
+          isOwner()
+          || (
+            signedIn()
+            && request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "team"
+            && request.resource.data.type in ["booking_request","challenge_new","challenge_accepted"]
+          )
+          || (
+            signedIn()
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "team"
+            && request.resource.data.type == "chat_first_message"
+            && request.resource.data.senderUid == request.auth.uid
+            && (
+              (
+                request.resource.data.chatType == "adminDirect"
+                && request.resource.data.chatId == request.auth.uid
+                && request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+              )
+              ||
+              (
+                request.resource.data.chatType == "adminGroup"
+                && exists(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId))
+                && request.auth.uid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
+                && request.resource.data.userUid != request.auth.uid
+                && (
+                  request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+                  || request.resource.data.userUid in get(/databases/$(database)/documents/adminGroupConversations/$(request.resource.data.chatId)).data.participantUids
+                )
+              )
+              ||
+              (
+                request.resource.data.chatType == "challenge"
+                && exists(/databases/$(database)/documents/challenges/$(request.resource.data.chatId))
+                && get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.status == "accepted"
+                && (
+                  get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.teamUid == request.auth.uid
+                  || get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.acceptedByUid == request.auth.uid
+                )
+                && request.resource.data.userUid != request.auth.uid
+                && (
+                  request.resource.data.userUid == "hU0pqkyVYMYhBQ5GBAPHcHemph23"
+                  || request.resource.data.userUid == get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.teamUid
+                  || request.resource.data.userUid == get(/databases/$(database)/documents/challenges/$(request.resource.data.chatId)).data.acceptedByUid
+                )
+              )
+            )
+          )
+        )
+        && request.resource.data.keys().hasOnly(["userUid","title","body","type","bookingId","read","createdAt","chatType","chatId","senderUid","newsId"])
+        && request.resource.data.userUid is string
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.type is string
+        && request.resource.data.bookingId is string
+        && request.resource.data.read == false
+        && request.resource.data.createdAt is timestamp
+        && (
+          request.resource.data.type != "chat_first_message"
+          || (
+            request.resource.data.chatType in ["adminDirect","adminGroup","challenge"]
+            && request.resource.data.chatId is string
+            && request.resource.data.senderUid is string
+          )
+        );
+      allow read: if isOwner() || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.userUid == request.auth.uid;
+      // Owner can mark own admin notifications as read and schedule their cleanup.
+      // Teams may still update only the read flag on their own notifications.
+      allow update: if (
+          isOwner()
+          && resource.data.userUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "read","isRead","seen","status","readAt","deleteAfter"
+          ])
+          && request.resource.data.read is bool
+        )
+        || (
+          signedIn()
+          && resource.data.userUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+          && request.resource.data.read is bool
+        );
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}));
+      allow list: if isConversationParticipant();
       allow update: if isConversationParticipant()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
         && request.resource.data.hiddenFor is list
