@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="team.css?v=wide-chat-controls-20261213">
+  <link rel="stylesheet" href="team.css?v=team-direct-chat-20261213">
 </head>
 <body>
 <div id="adminReplyBanner" role="status" style="display:none;position:sticky;top:0;z-index:9999;background:#fff3c4;color:#684b00;border-bottom:2px solid #e5b94b;padding:12px 16px;text-align:center;font:800 14px/1.6 Cairo,sans-serif;cursor:pointer">ردّت إدارة الملعب على رسالتك — اضغط هنا لقراءة الرد</div>
@@ -66,6 +66,11 @@
       <p id="teamAdminMessageStatus" class="form-message"></p>
     </form>
   </section>
+  <section class="panel team-directory-panel" id="teamDirectoryPanel">
+    <div class="section-title"><div><span class="eyebrow dark">تواصل بين الفرق</span><h2>مراسلة فريق</h2><p>اختر أي فريق من القائمة وابدأ محادثة مباشرة، دون الحاجة إلى قبول تحدٍ.</p></div></div>
+    <div id="teamDirectoryList" class="team-directory-list"><div class="empty">جارٍ تحميل قائمة الفرق...</div></div>
+    <div id="teamDirectChats" class="team-direct-chats"></div>
+  </section>
   <section class="panel notifications-panel">
     <div class="section-title"><div><span class="eyebrow dark">تنبيهات حسابك</span><h2>الإشعارات <span id="notificationCount" class="notification-count hidden">0</span></h2><p>ستصلك هنا موافقات الحجوزات والتحديثات الخاصة بفريقك.</p></div></div>
     <div class="push-activation"><button type="button" id="activateTeamNotifications" class="btn btn-primary">🔔 تفعيل الإشعارات</button><p id="pushActivationMessage" class="form-message" role="status"></p></div>
@@ -75,6 +80,6 @@
   <p class="footnote">بعد قبول التحدي، يمكن للفريقين التواصل في محادثة خاصة يطّلع عليها أيضاً مدير الملعب.</p>
   <button class="back home-back-btn" id="homeBtnBottom" type="button">← العودة إلى الموقع الرئيسي</button>
 </main>
-<script type="module" src="team.js?v=call-duration-20261213"></script>
+<script type="module" src="team.js?v=team-direct-chat-20261213"></script>
 </body>
 </html>
