@@ -87,6 +87,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   let remoteCandidateQueue = [];
   let callWindow = null;
   let handlingIncoming = false;
+  let callConnectedAt = null;
+  let callDurationTimer = null;
+  let activeMediaType = null;
   const incomingCards = new Map();
 
   function setStatus(value, error = false) {
@@ -141,6 +144,25 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   let mediaUi = null;
 
+  function formatCallDuration(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    return hours
+      ? [hours, minutes, remainder].map(value => String(value).padStart(2, "0")).join(":")
+      : [minutes, remainder].map(value => String(value).padStart(2, "0")).join(":");
+  }
+
+  function startCallDurationClock() {
+    if (!mediaUi || !callConnectedAt || callDurationTimer) return;
+    const updateClock = () => {
+      if (mediaUi) mediaUi.state.textContent = "متصل • " + formatCallDuration((Date.now() - callConnectedAt) / 1000);
+    };
+    updateClock();
+    callDurationTimer = setInterval(updateClock, 1000);
+  }
+
   async function acquireMedia(mediaType) {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("المتصفح لا يدعم تشغيل الكاميرا والميكروفون. افتح الموقع عبر HTTPS أو حدّث التطبيق.");
@@ -179,8 +201,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     currentPeer.onconnectionstatechange = () => {
       if (!currentPeer) return;
       if (currentPeer.connectionState === "connected") {
-        if (mediaUi) mediaUi.state.textContent = "المكالمة متصلة";
-        updateDoc(callRef, { status: "active" }).catch(() => {});
+        if (!callConnectedAt) callConnectedAt = Date.now();
+        startCallDurationClock();
+        updateDoc(callRef, { status: "active", startedAt: serverTimestamp() }).catch(() => {});
       } else if (["failed", "closed"].includes(currentPeer.connectionState)) {
         if (currentPeer.connectionState === "failed") setStatus("تعذر إنشاء الاتصال. جرّب شبكة أخرى.", true);
       }
@@ -211,6 +234,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   async function startCall(mediaType) {
     if (currentCall) return;
+    activeMediaType = mediaType;
     const targets = members.filter(uid => uid !== user.uid);
     if (!targets.length) { setStatus("لا يوجد مشارك آخر في هذه المحادثة.", true); return; }
     audioButton.disabled = videoButton.disabled = true;
@@ -290,14 +314,30 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   async function endCall(updateRemote) {
     const ref = currentCall;
+    const connectedAt = callConnectedAt;
+    const durationSeconds = connectedAt ? Math.max(1, Math.floor((Date.now() - connectedAt) / 1000)) : 0;
     if (updateRemote && ref) {
       try { await updateDoc(ref, { status: "ended", endedAt: serverTimestamp() }); } catch (error) { console.warn(error); }
+      if (connectedAt) {
+        try {
+          await addDoc(collection(db, ...basePath, "messages"), {
+            senderUid: user.uid,
+            senderName: currentName || "مشارك",
+            text: (activeMediaType === "video" ? "📹 انتهت مكالمة فيديو" : "📞 انتهت مكالمة صوتية") + " • المدة: " + formatCallDuration(durationSeconds),
+            createdAt: serverTimestamp()
+          });
+        } catch (error) { console.warn("Could not add call summary to chat:", error); }
+      }
     }
     await cleanupCall();
     setStatus("لا توجد مكالمة نشطة.");
   }
 
   async function cleanupCall() {
+    if (callDurationTimer) clearInterval(callDurationTimer);
+    callDurationTimer = null;
+    callConnectedAt = null;
+    activeMediaType = null;
     callDocStop?.(); callDocStop = null;
     candidateStop?.(); candidateStop = null;
     currentPeer?.close(); currentPeer = null;
