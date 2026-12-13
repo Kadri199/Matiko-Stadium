@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
 import { registerMatikoWebPush } from "./web-push.js";
-import { attachChatCalling } from "./webrtc-calls.js?v=call-permissions-fix-20261213";
+import { attachChatCalling, attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=popup-ringtone-20261213";
 import { mirrorPublicRow, mirrorPublicRows, deletePublicRow } from "./supabase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
@@ -13,6 +13,7 @@ const OWNER_EMAIL = "afterdark706@gmail.com";
 const $ = id => document.getElementById(id);
 const timesDefault = ["16:00 – 17:00","17:00 – 18:00","18:00 – 19:00","19:00 – 20:00","20:00 – 21:00","21:00 – 22:00"];
 let ownerReady = false;
+let stopGlobalIncomingCalls = null;
 const normalizeBookingValue = value => String(value || "").trim().replace(/[–—−]/g,"-").replace(/\s+/g,"");
 
 function message(id, text, error=false) {
@@ -1141,7 +1142,10 @@ onAuthStateChanged(auth,async user=>{
   if(user.uid!==OWNER_UID||user.email?.toLowerCase()!==OWNER_EMAIL){
     await signOut(auth);$("accessMessage").textContent="هذا القسم مخصص لصاحب الملعب فقط.";return;
   }
-  ownerReady=true;$("ownerEmail").textContent=user.email;
+  ownerReady=true;
+  stopGlobalIncomingCalls?.();
+  stopGlobalIncomingCalls = attachGlobalIncomingCallListener({ user, currentName: "إدارة الملعب" });
+  $("ownerEmail").textContent=user.email;
   try{const synced=await syncExistingPublicDataToSupabase();console.info("Initial Firestore → Supabase public data sync completed:",synced);}
   catch(error){console.error("Supabase public data sync failed; Firestore remains active:",error);}
   $("accessMessage").classList.add("hidden");$("dashboard").classList.remove("hidden");
