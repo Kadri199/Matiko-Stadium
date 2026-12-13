@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
-import { attachChatCalling } from "./webrtc-calls.js?v=call-duration-20261213";
+import { attachChatCalling } from "./webrtc-calls.js?v=reject-fix-20261213";
 import { mirrorPublicRow, mirrorPublicRows, deletePublicRow } from "./supabase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
