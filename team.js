@@ -147,15 +147,18 @@ async function createFirstChatPushNotifications(chatType,chatId,senderUid,sender
   const chatCollection=({teamDirect:"teamConversations",adminDirect:"adminConversations",adminGroup:"adminGroupConversations",challenge:"challenges"})[chatType];
   if(!chatCollection||!messageId)return;
   try{
-    await triggerMatikoNotification("chat_message",{
+    const result=await triggerMatikoNotification("chat_message",{
       chatCollection,
       chatId:String(chatId),
       messageId:String(messageId)
     });
+    if(!result?.ok||!result?.queued)throw new Error("لم يؤكد خادم الإشعارات استلام طلب الإرسال.");
+    return true;
   }catch(error){
-    console.warn("Message sent successfully; push notification could not be queued:",error);
-    const notice=$("pageMessage");
-    if(notice)showMessage("pageMessage","تم إرسال الرسالة، لكن تعذر تشغيل إشعار الطرف الآخر: "+(error?.message||"خطأ غير معروف"),true);
+    console.error("Chat push notification was not queued:",{chatCollection,chatId,messageId,error});
+    const notice=$("pageMessage")||$("teamAdminMessageStatus");
+    if(notice)showMessage(notice.id,"تم إرسال الرسالة، لكن لم يتم تأكيد إرسال إشعار الطرف الآخر: "+(error?.message||"خطأ غير معروف"),true);
+    return false;
   }
 }
 
