@@ -443,6 +443,13 @@ async function sendEventPush(eventType, data) {
 
       for (let offset = 0; offset < tokens.length; offset += 500) {
         const batch = tokens.slice(offset, offset + 500);
+        const targetUrl = "https://kadri199.github.io/Matiko-Stadium/" + (uid === OWNER_UID ? "admin.html" : "team.html");
+        const clickUrl = new URL(targetUrl);
+        if (event.callId) {
+          clickUrl.searchParams.set("incomingCall", event.callId);
+          clickUrl.searchParams.set("chatCollection", event.chatCollection || "");
+          clickUrl.searchParams.set("chatId", event.chatId || "");
+        }
         const response = await messaging.sendEachForMulticast({
           tokens: batch.map(item => item.token),
           notification: { title: event.title, body: event.body },
@@ -452,11 +459,21 @@ async function sendEventPush(eventType, data) {
             callId: event.callId || "",
             chatCollection: event.chatCollection || "",
             chatId: event.chatId || "",
-            url: uid === OWNER_UID ? "/Matiko-Stadium/admin.html" : "/Matiko-Stadium/team.html"
+            url: clickUrl.href
           },
           android: {
             priority: "high",
             notification: { sound: "default", tag: event.callId ? "matiko-call-" + event.callId : "matiko-" + event.type, priority: event.callId ? "max" : "high" }
+          },
+          webpush: {
+            headers: { Urgency: event.callId ? "high" : "normal" },
+            notification: {
+              icon: "https://kadri199.github.io/Matiko-Stadium/favicon.png",
+              badge: "https://kadri199.github.io/Matiko-Stadium/favicon.png",
+              tag: event.callId ? "matiko-call-" + event.callId : "matiko-" + event.type,
+              renotify: Boolean(event.callId)
+            },
+            fcmOptions: { link: clickUrl.href }
           }
         });
         successfulDeliveries += response.successCount;
