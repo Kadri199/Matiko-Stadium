@@ -285,7 +285,7 @@ async function openTeamDirectChat(otherUid,otherName){
       const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");who.textContent=d.senderName||"فريق";body.textContent=d.text||"";body.style.whiteSpace="pre-wrap";time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";bubble.append(who,body,time);messages.append(bubble);
     });messages.scrollTop=messages.scrollHeight;
   },e=>messages.textContent="تعذر تحميل الرسائل: "+e.message);
-  form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await updateDoc(conversationRef,{hiddenFor:[],updatedAt:serverTimestamp()});await addDoc(collection(db,"teamConversations",id,"messages"),{senderUid:currentUser.uid,senderName:profile.fullName||"فريق",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("teamDirect",id,currentUser.uid,profile.fullName||"فريق",[otherUid],value);input.value="";}catch(err){alert("تعذر إرسال الرسالة: "+err.message);}finally{send.disabled=false;input.focus();}};
+  form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const latest=await getDoc(conversationRef);const hidden=(latest.data()?.hiddenFor||[]).filter(uid=>uid!==currentUser.uid);await updateDoc(conversationRef,{hiddenFor:hidden,updatedAt:serverTimestamp()});await addDoc(collection(db,"teamConversations",id,"messages"),{senderUid:currentUser.uid,senderName:profile.fullName||"فريق",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("teamDirect",id,currentUser.uid,profile.fullName||"فريق",[otherUid],value);input.value="";}catch(err){alert("تعذر إرسال الرسالة: "+err.message);}finally{send.disabled=false;input.focus();}};
 }
 
 function openChallengeChat(challengeId, challengeTitle, senderName, participantUids=[]){
@@ -503,7 +503,9 @@ onAuthStateChanged(auth,async user=>{
     const snap=await getDoc(doc(db,"users",user.uid));
     if(!snap.exists()||snap.data().role!=="team"){await signOut(auth);location.href="index.html";return;}
     profile=snap.data();ready=true;
+    await setDoc(doc(db,"teamDirectory",user.uid),{fullName:profile.fullName||"فريق",updatedAt:serverTimestamp()},{merge:true});
     watchTeamNotifications();
+    watchTeamDirectory();
     watchTeamAdminMessages();
     watchTeamAdminGroups();
     await prepareTeamPushNotifications();
