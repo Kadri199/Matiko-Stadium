@@ -506,7 +506,11 @@ async function sendEventPush(eventType, data) {
           },
           android: {
             priority: "high",
-            notification: { sound: "default", tag: event.callId ? "matiko-call-" + event.callId : "matiko-" + event.type, priority: event.callId ? "max" : "high" }
+            // Incoming calls must remain data-only on Android so MatikoCallMessagingService
+            // can build the native notification with Accept/Reject actions and full-screen UI.
+            ...(event.callId ? {} : {
+              notification: { sound: "default", tag: "matiko-" + event.type, priority: "high" }
+            })
           },
           webpush: {
             headers: { Urgency: event.callId ? "high" : "normal" },
