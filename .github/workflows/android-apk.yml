@@ -98,6 +98,226 @@ jobs:
           (values / "ic_launcher_background.xml").write_text(
               '<resources><color name="ic_launcher_background">#041426</color></resources>')
           PY
+      - name: Add native incoming-call notifications
+        run: |
+          PACKAGE_DIR="android/app/src/main/java/dz/matiko/stadium"
+          mkdir -p "$PACKAGE_DIR"
+          cat > "$PACKAGE_DIR/MatikoCallMessagingService.java" <<'JAVA'
+          package dz.matiko.stadium;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Intent;
+          import android.media.AudioAttributes;
+          import android.media.RingtoneManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import com.google.firebase.messaging.FirebaseMessagingService;
+          import com.google.firebase.messaging.RemoteMessage;
+          import java.util.Map;
+
+          public class MatikoCallMessagingService extends FirebaseMessagingService {
+              private static final String CHANNEL_ID = "matiko_incoming_calls";
+              private static final int RING_NOTIFICATION_ID = 7319;
+
+              @Override public void onMessageReceived(RemoteMessage message) {
+                  Map<String, String> data = message.getData();
+                  if (!"incoming_call".equals(data.get("type")) || data.get("callId") == null) return;
+                  createChannel();
+                  Intent ring = new Intent(this, MatikoCallRingtoneService.class);
+                  ring.setAction("START_RINGTONE");
+                  if (Build.VERSION.SDK_INT >= 26) startForegroundService(ring); else startService(ring);
+
+                  String url = data.getOrDefault("url", "https://kadri199.github.io/Matiko-Stadium/team.html");
+                  String callId = data.get("callId");
+                  String collection = data.getOrDefault("chatCollection", "");
+                  String chatId = data.getOrDefault("chatId", "");
+                  Intent open = callIntent(url, callId, collection, chatId, "open");
+                  PendingIntent fullScreen = PendingIntent.getActivity(this, callId.hashCode(), open,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  Intent accept = new Intent(this, MatikoCallActionReceiver.class);
+                  accept.setAction("MATIKO_CALL_ACCEPT");
+                  accept.putExtra("url", url); accept.putExtra("callId", callId);
+                  accept.putExtra("chatCollection", collection); accept.putExtra("chatId", chatId);
+                  PendingIntent acceptPending = PendingIntent.getBroadcast(this, callId.hashCode() + 1, accept,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  Intent reject = new Intent(this, MatikoCallActionReceiver.class);
+                  reject.setAction("MATIKO_CALL_REJECT");
+                  reject.putExtra("url", url); reject.putExtra("callId", callId);
+                  reject.putExtra("chatCollection", collection); reject.putExtra("chatId", chatId);
+                  PendingIntent rejectPending = PendingIntent.getBroadcast(this, callId.hashCode() + 2, reject,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  String title = data.getOrDefault("title", "📞 مكالمة واردة");
+                  String body = data.getOrDefault("body", "لديك مكالمة واردة");
+                  Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentTitle(title).setContentText(body)
+                      .setCategory(NotificationCompat.CATEGORY_CALL)
+                      .setPriority(NotificationCompat.PRIORITY_MAX)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .setOngoing(true).setAutoCancel(false)
+                      .setFullScreenIntent(fullScreen, true)
+                      .setContentIntent(fullScreen)
+                      .addAction(android.R.drawable.sym_action_call, "قبول", acceptPending)
+                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "رفض", rejectPending)
+                      .build();
+                  getSystemService(NotificationManager.class).notify(RING_NOTIFICATION_ID, notification);
+              }
+
+              private Intent callIntent(String base, String callId, String collection, String chatId, String action) {
+                  Uri uri = Uri.parse(base).buildUpon()
+                      .appendQueryParameter("incomingCall", callId)
+                      .appendQueryParameter("chatCollection", collection)
+                      .appendQueryParameter("chatId", chatId)
+                      .appendQueryParameter("callAction", action).build();
+                  Intent intent = new Intent(this, MainActivity.class);
+                  intent.setAction(Intent.ACTION_VIEW);
+                  intent.setData(uri);
+                  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  return intent;
+              }
+
+              private void createChannel() {
+                  if (Build.VERSION.SDK_INT < 26) return;
+                  NotificationManager manager = getSystemService(NotificationManager.class);
+                  NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "مكالمات Matiko الواردة", NotificationManager.IMPORTANCE_HIGH);
+                  channel.setDescription("تنبيهات المكالمات الصوتية ومكالمات الفيديو");
+                  channel.enableVibration(true);
+                  channel.setVibrationPattern(new long[]{0, 500, 300, 500});
+                  Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+                  channel.setSound(sound, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
+                  manager.createNotificationChannel(channel);
+              }
+          }
+          JAVA
+          cat > "$PACKAGE_DIR/MatikoCallActionReceiver.java" <<'JAVA'
+          package dz.matiko.stadium;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.app.NotificationManager;
+
+          public class MatikoCallActionReceiver extends BroadcastReceiver {
+              @Override public void onReceive(Context context, Intent action) {
+                  context.stopService(new Intent(context, MatikoCallRingtoneService.class));
+                  context.getSystemService(NotificationManager.class).cancel(7319);
+                  String kind = "MATIKO_CALL_REJECT".equals(action.getAction()) ? "reject" : "accept";
+                  Uri uri = Uri.parse(action.getStringExtra("url"))
+                      .buildUpon()
+                      .appendQueryParameter("incomingCall", action.getStringExtra("callId"))
+                      .appendQueryParameter("chatCollection", action.getStringExtra("chatCollection"))
+                      .appendQueryParameter("chatId", action.getStringExtra("chatId"))
+                      .appendQueryParameter("callAction", kind).build();
+                  Intent launch = new Intent(context, MainActivity.class);
+                  launch.setAction(Intent.ACTION_VIEW);
+                  launch.setData(uri);
+                  launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  context.startActivity(launch);
+              }
+          }
+          JAVA
+          cat > "$PACKAGE_DIR/MatikoCallRingtoneService.java" <<'JAVA'
+          package dz.matiko.stadium;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.media.Ringtone;
+          import android.media.RingtoneManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.content.pm.ServiceInfo;
+          import androidx.core.app.NotificationCompat;
+
+          public class MatikoCallRingtoneService extends Service {
+              private Ringtone ringtone;
+              @Override public int onStartCommand(Intent intent, int flags, int startId) {
+                  if (ringtone != null && ringtone.isPlaying()) return START_STICKY;
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationManager manager = getSystemService(NotificationManager.class);
+                      manager.createNotificationChannel(new NotificationChannel("matiko_call_audio", "صوت رنين المكالمات", NotificationManager.IMPORTANCE_LOW));
+                  }
+                  Notification ongoing = new NotificationCompat.Builder(this, "matiko_call_audio")
+                      .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Matiko Stadium")
+                      .setContentText("مكالمة واردة — جارٍ تشغيل الرنين")
+                      .setOngoing(true).setSilent(true).build();
+                  if (Build.VERSION.SDK_INT >= 29) startForeground(7320, ongoing, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                  else startForeground(7320, ongoing);
+                  Uri tone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+                  ringtone = RingtoneManager.getRingtone(this, tone);
+                  if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
+                  if (ringtone != null) ringtone.play();
+                  return START_STICKY;
+              }
+              @Override public void onDestroy() {
+                  if (ringtone != null) { ringtone.stop(); ringtone = null; }
+                  super.onDestroy();
+              }
+              @Override public IBinder onBind(Intent intent) { return null; }
+          }
+          JAVA
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          permissions = [
+              "android.permission.USE_FULL_SCREEN_INTENT",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.POST_NOTIFICATIONS",
+          ]
+          for permission in permissions:
+              tag = f'<uses-permission android:name="{permission}" />'
+              if tag not in text:
+                  text = text.replace("</manifest>", "    " + tag + chr(10) + "</manifest>")
+          app_end = "</application>"
+          components = '''
+              <service android:name=".MatikoCallMessagingService" android:exported="false">
+                  <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+              </service>
+              <service android:name=".MatikoCallRingtoneService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+              <receiver android:name=".MatikoCallActionReceiver" android:exported="false" />
+          '''
+          if "MatikoCallMessagingService" not in text:
+              text = text.replace(app_end, components + chr(10) + app_end)
+          manifest.write_text(text, encoding="utf-8")
+          main = Path("android/app/src/main/java/dz/matiko/stadium/MainActivity.java")
+          source = main.read_text(encoding="utf-8")
+          if "handleMatikoCallIntent" not in source:
+              source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.content.Intent;\nimport android.net.Uri;\nimport android.os.Bundle;")
+              methods = '''
+              @Override public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  handleMatikoCallIntent(getIntent());
+              }
+              @Override protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  setIntent(intent);
+                  handleMatikoCallIntent(intent);
+              }
+              private void handleMatikoCallIntent(Intent intent) {
+                  Uri data = intent == null ? null : intent.getData();
+                  if (data == null || !data.toString().startsWith("https://kadri199.github.io/Matiko-Stadium/")) return;
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().post(() -> getBridge().getWebView().loadUrl(data.toString()));
+                  }
+              }
+              '''
+              source = source.replace("}", methods + "\n}", 1)
+              main.write_text(source, encoding="utf-8")
+          print("Native incoming-call notification components and activity deep-link handling added.")
+          PY
       - name: Configure Firebase Android app
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
