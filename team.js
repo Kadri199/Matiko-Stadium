@@ -260,7 +260,9 @@ async function openTeamDirectChat(otherUid,otherName){
   const pair=[currentUser.uid,otherUid].sort(),id=pair.join("__");
   const conversationRef=doc(db,"teamConversations",id);
   try{
-    await setDoc(conversationRef,{participantUids:pair,participantNames:pair.map(uid=>uid===currentUser.uid?(profile.fullName||"فريق"):otherName),hiddenFor:[],updatedAt:serverTimestamp()},{merge:true});
+    const existing=await getDoc(conversationRef);
+    if(existing.exists()) await updateDoc(conversationRef,{hiddenFor:(existing.data().hiddenFor||[]).filter(uid=>uid!==currentUser.uid),updatedAt:serverTimestamp()});
+    else await setDoc(conversationRef,{participantUids:pair,participantNames:pair.map(uid=>uid===currentUser.uid?(profile.fullName||"فريق"):otherName),hiddenFor:[],createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   }catch(e){alert("تعذر فتح المحادثة: "+e.message);return;}
   const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10020;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
   const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(640px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;font-family:Cairo,sans-serif;color:#18352b";
