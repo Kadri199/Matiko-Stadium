@@ -381,47 +381,61 @@ function openChallengeChat(challengeId, challengeTitle, senderName, participantU
   form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const challengeSnap=await getDoc(doc(db,"challenges",challengeId));const challenge=challengeSnap.exists()?challengeSnap.data():{};const otherUid=challenge.teamUid===currentUser.uid?challenge.acceptedByUid:challenge.teamUid;const sentMessage=await addDoc(collection(db,"challenges",challengeId,"messages"),{senderUid:currentUser.uid,senderName,text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("challenge",challengeId,currentUser.uid,senderName,[OWNER_UID,otherUid],value,sentMessage.id);}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
 }
 function challengeCard(item, own=false) {
-  const d=item.data();
+  const d=item.data(),interested=d.acceptedTeams&&typeof d.acceptedTeams==="object"?d.acceptedTeams:{};
   const accepted=d.status==="accepted";
-  const card=document.createElement("article"); card.className="challenge-card";
-  const title=document.createElement("h3"); title.textContent=d.teamName||"فريق";
-  const tag=document.createElement("span"); tag.className="tag"; tag.textContent=accepted?"تم قبول التحدي":"تحدٍ مفتوح";
-  const meta=document.createElement("div"); meta.className="meta"; meta.textContent="📅 "+d.day+"   •   🕒 "+d.time;
-  const note=document.createElement("p"); note.textContent=d.note||"لا توجد ملاحظة.";
-  card.append(tag,title,meta,note);
+  const card=document.createElement("article");card.className="challenge-card";
+  const title=document.createElement("h3");title.textContent=d.teamName||"فريق";
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=accepted?"تم الاتفاق النهائي":"تحدٍ مفتوح";
+  const meta=document.createElement("div");meta.className="meta";meta.textContent="📅 "+d.day+"   •   🕒 "+d.time;
+  const note=document.createElement("p");note.textContent=d.note||"لا توجد ملاحظة.";card.append(tag,title,meta,note);
   const actions=document.createElement("div");actions.className="card-actions";
   if(accepted){
-    const acceptedLine=document.createElement("p");acceptedLine.textContent="الفريق المنافس: "+(d.acceptedByName||"فريق مشارك");card.append(acceptedLine);
-    const chat=document.createElement("button");chat.type="button";chat.className="btn btn-primary";chat.textContent="💬 فتح المحادثة";
-    chat.addEventListener("click",()=>openChallengeChat(item.id,(d.teamName||"فريق")+" × "+(d.acceptedByName||"فريق مشارك"),profile.fullName||"الفريق",[d.teamUid,d.acceptedByUid]));
-    actions.append(chat);
-  }
-  if(!own&&!accepted&&d.teamUid!==currentUser.uid){
-    const btn=document.createElement("button");btn.className="btn btn-primary";btn.textContent="قبول التحدي";
-    btn.addEventListener("click",async()=>{
-      if(!confirm("هل تريد قبول تحدي "+(d.teamName||"هذا الفريق")+"؟"))return;
+    const line=document.createElement("p");line.textContent="الفريق الذي تم اختياره: "+(d.acceptedByName||"فريق مشارك");card.append(line);
+    if(currentUser&&(currentUser.uid===d.teamUid||currentUser.uid===d.acceptedByUid)){
+      const chat=document.createElement("button");chat.type="button";chat.className="btn btn-primary";chat.textContent="💬 فتح محادثة التحدي";
+      chat.onclick=()=>openChallengeChat(item.id,(d.teamName||"فريق")+" × "+(d.acceptedByName||"فريق مشارك"),profile.fullName||"الفريق",[d.teamUid,d.acceptedByUid]);actions.append(chat);
+    }
+  }else if(d.teamUid===currentUser.uid){
+    const entries=Object.entries(interested),heading=document.createElement("strong");heading.textContent="الفرق المهتمة ("+entries.length+")";heading.style.cssText="display:block;margin:12px 0 8px;color:#183b2c";card.append(heading);
+    if(!entries.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="لم تسجل أي فرق اهتمامها بهذا التحدي بعد.";card.append(empty);}
+    entries.sort((a,b)=>(a[1]?.name||"").localeCompare(b[1]?.name||"","ar")).forEach(([uid,entry])=>{
+      const row=document.createElement("div");row.className="challenge-interest-row";row.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;margin:7px 0;border:1px solid #dce8df;border-radius:12px;background:#f8fbf9";
+      const name=document.createElement("strong");name.textContent=entry?.name||"فريق مشارك";name.style.cssText="flex:1;min-width:110px";
+      const chat=document.createElement("button");chat.type="button";chat.className="btn btn-outline";chat.textContent="💬 مراسلة";chat.onclick=()=>openTeamDirectChat(uid,entry?.name||"فريق");
+      const choose=document.createElement("button");choose.type="button";choose.className="btn";choose.textContent="✓ قبول هذا الفريق";choose.style.cssText="background:#16834a;color:#fff;border:0;border-radius:9px;padding:9px 13px;font-weight:800";
+      choose.onclick=async()=>{
+        if(!confirm("هل تريد اختيار "+(entry?.name||"هذا الفريق")+" والاتفاق معه نهائياً؟ سيختفي التحدي من الصفحة الرئيسية."))return;
+        choose.disabled=true;
+        try{
+          const ref=doc(db,"challenges",item.id),latest=await getDoc(ref);
+          if(!latest.exists()||latest.data().status!=="open")throw new Error("تم حسم هذا التحدي بالفعل.");
+          const latestInterested=latest.data().acceptedTeams||{};
+          if(!latestInterested[uid])throw new Error("لم يعد هذا الفريق ضمن الفرق المهتمة.");
+          await updateDoc(ref,{status:"accepted",acceptedByUid:uid,acceptedByName:latestInterested[uid].name||entry?.name||"فريق",acceptedAt:serverTimestamp()});
+          await addDoc(collection(db,"notifications"),{userUid:OWNER_UID,title:"تم الاتفاق على تحدٍ",body:(profile.fullName||"فريق")+" اختار "+(latestInterested[uid].name||entry?.name||"فريق")+" يوم "+(d.day||"")+" على الساعة "+(d.time||""),type:"challenge_accepted",bookingId:"",read:false,createdAt:serverTimestamp()});
+          showMessage("pageMessage","تم اختيار الفريق والاتفاق نهائياً. أصبح التحدي مغلقاً.");await loadChallenges();
+        }catch(error){choose.disabled=false;showMessage("pageMessage","تعذر اعتماد الفريق: "+error.message,true);}
+      };
+      row.append(name,chat,choose);card.append(row);
+    });
+  }else if(!own&&d.teamUid!==currentUser.uid){
+    const already=Object.prototype.hasOwnProperty.call(interested,currentUser.uid);
+    const btn=document.createElement("button");btn.type="button";btn.className="btn "+(already?"btn-outline":"btn-primary");btn.textContent=already?"✓ تم تسجيل اهتمامك":"أنا مهتم بهذا التحدي";btn.disabled=already;
+    btn.onclick=async()=>{
       btn.disabled=true;
       try{
-        await updateDoc(doc(db,"challenges",item.id),{
-          status:"accepted",acceptedByUid:currentUser.uid,acceptedByName:profile.fullName,acceptedAt:serverTimestamp()
-        });
-        await addDoc(collection(db,"notifications"),{userUid:OWNER_UID,title:"تم قبول تحدٍ",body:(profile.fullName||"فريق")+" قبل تحدي "+(d.teamName||"فريق")+" يوم "+(d.day||"")+" على الساعة "+(d.time||""),type:"challenge_accepted",bookingId:"",read:false,createdAt:serverTimestamp()});
-        showMessage("pageMessage","تم قبول التحدي. سيظهر ضمن تحدياتك.");
-        watchTeamNotifications();
-    watchTeamDirectory();
-    await Promise.all([loadChallenges(),loadTeamMatches()]);
-    await openIncomingCallFromNotification();
-      }catch(e){btn.disabled=false;showMessage("pageMessage","تعذر قبول التحدي: "+e.message,true);}
-    });
-    actions.append(btn);
+        const ref=doc(db,"challenges",item.id),latest=await getDoc(ref);
+        if(!latest.exists()||latest.data().status!=="open")throw new Error("لم يعد التحدي متاحاً.");
+        const acceptedTeams=latest.data().acceptedTeams||{};
+        if(acceptedTeams[currentUser.uid]){btn.textContent="✓ تم تسجيل اهتمامك";return;}
+        await updateDoc(ref,{acceptedTeams:{...acceptedTeams,[currentUser.uid]:{name:profile.fullName||"فريق"}}});
+        btn.textContent="✓ تم تسجيل اهتمامك";showMessage("pageMessage","تم تسجيل اهتمام فريقك. سيبقى التحدي مفتوحاً حتى يختار صاحبه فريقاً.");await loadChallenges();
+      }catch(error){btn.disabled=false;showMessage("pageMessage","تعذر تسجيل الاهتمام: "+error.message,true);}
+    };actions.append(btn);
   }
-  if(own && d.teamUid===currentUser.uid){
+  if(own&&d.teamUid===currentUser.uid){
     const del=document.createElement("button");del.className="btn btn-outline";del.textContent="حذف التحدي";
-    del.addEventListener("click",async()=>{
-      if(!confirm("هل تريد حذف هذا التحدي؟"))return;
-      try{await deleteDoc(doc(db,"challenges",item.id));await loadChallenges();}
-      catch(e){showMessage("pageMessage","تعذر حذف التحدي: "+e.message,true);}
-    });
+    del.onclick=async()=>{if(!confirm("هل تريد حذف هذا التحدي؟"))return;try{await deleteDoc(doc(db,"challenges",item.id));await loadChallenges();}catch(e){showMessage("pageMessage","تعذر حذف التحدي: "+e.message,true);}};
     actions.append(del);
   }
   if(actions.childElementCount)card.append(actions);
@@ -535,6 +549,7 @@ $("challengeForm").addEventListener("submit",async e=>{
       time,
       note:$("challengeNote").value.trim(),
       status:"open",
+      acceptedTeams:{},
       createdAt:serverTimestamp()
     });
     try {
