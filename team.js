@@ -312,7 +312,7 @@ async function watchTeamDirectory(){
       const card=document.createElement("article");card.className="team-direct-chat-row";
       const label=document.createElement("strong");label.textContent="محادثة مع "+other;
       const open=document.createElement("button");open.type="button";open.className="btn btn-outline";open.textContent="فتح";open.onclick=()=>openTeamDirectChat((d.participantUids||[]).find(uid=>uid!==currentUser.uid),other,item.id);
-      const del=document.createElement("button");del.type="button";del.className="btn btn-outline";del.textContent="🗑️ حذف من قائمتي";del.onclick=async()=>{if(!confirm("ستختفي المحادثة من قائمتك فقط. ستختفي من قائمتك نهائياً. سيحتفظ الفريق الآخر بها، وإذا راسلت هذا الفريق لاحقاً ستُنشأ محادثة جديدة منفصلة. هل تريد المتابعة؟"))return;del.disabled=true;try{const hidden=[...new Set([...(d.hiddenFor||[]),currentUser.uid])];await updateDoc(doc(db,"teamConversations",item.id),{hiddenFor:hidden,updatedAt:serverTimestamp()});card.remove();}catch(e){del.disabled=false;alert("تعذر إخفاء المحادثة من قائمتك: "+e.message);}};
+      const del=document.createElement("button");del.type="button";del.className="btn btn-outline";del.textContent="🗑️ حذف من قائمتي";del.onclick=async()=>{if(!confirm("ستختفي المحادثة من قائمتك فقط، وسيحتفظ الفريق الآخر بكل الرسائل. عند مراسلة الفريق مجدداً ستظهر المحادثة نفسها برسائلها السابقة. هل تريد المتابعة؟"))return;del.disabled=true;try{const hidden=[...new Set([...(d.hiddenFor||[]),currentUser.uid])];await updateDoc(doc(db,"teamConversations",item.id),{hiddenFor:hidden,updatedAt:serverTimestamp()});card.remove();}catch(e){del.disabled=false;alert("تعذر إخفاء المحادثة من قائمتك: "+e.message);}};
       card.append(label,open,del);chats.append(card);
     });
   }catch(e){list.textContent="تعذر تحميل قائمة الفرق: "+e.message;}
@@ -324,19 +324,25 @@ async function openTeamDirectChat(otherUid,otherName,preferredConversationId=nul
   let conversationRef=id?doc(db,"teamConversations",id):null;
   try{
     if(!id){
+      // Reuse the one existing conversation for this pair, even if this user hid it.
+      // Contacting the team again restores that same conversation and its history.
       const candidates=await getDocs(query(collection(db,"teamConversations"),where("participantUids","array-contains",currentUser.uid)));
-      const active=candidates.docs.filter(item=>{
+      const existingPair=candidates.docs.filter(item=>{
         const data=item.data();
-        return (data.participantUids||[]).includes(otherUid)&&!(data.hiddenFor||[]).includes(currentUser.uid);
+        return (data.participantUids||[]).includes(otherUid);
       }).sort((x,y)=>(y.data().updatedAt?.seconds||0)-(x.data().updatedAt?.seconds||0))[0];
-      if(active){id=active.id;conversationRef=active.ref;}
+      if(existingPair){id=existingPair.id;conversationRef=existingPair.ref;}
     }
     if(!id){
       conversationRef=doc(collection(db,"teamConversations"));id=conversationRef.id;
       await setDoc(conversationRef,{participantUids:pair,participantNames:pair.map(uid=>uid===currentUser.uid?(profile.fullName||"فريق"):otherName),hiddenFor:[],createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-    }else if(preferredConversationId){
+    }else{
       const existing=await getDoc(conversationRef);
-      if(!existing.exists()||(existing.data().hiddenFor||[]).includes(currentUser.uid))throw new Error("هذه المحادثة لم تعد متاحة في قائمتك.");
+      if(!existing.exists())throw new Error("المحادثة غير موجودة.");
+      const hiddenFor=existing.data().hiddenFor||[];
+      if(hiddenFor.includes(currentUser.uid)){
+        await updateDoc(conversationRef,{hiddenFor:hiddenFor.filter(uid=>uid!==currentUser.uid),updatedAt:serverTimestamp()});
+      }
     }
   }catch(e){alert("تعذر فتح المحادثة: "+e.message);return;}
   const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10020;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
