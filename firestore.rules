@@ -49,7 +49,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["fullName","updatedAt"])
         && request.resource.data.fullName is string
         && request.resource.data.fullName.size() > 1);
-      allow update, delete: if isOwner();
+      allow update: if isOwner() || (signedIn()
+        && request.auth.uid == teamId
+        && request.resource.data.keys().hasOnly(["fullName","updatedAt"])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 1);
+      allow delete: if isOwner();
     }
 
     // Publicly readable site content; only the owner can publish or edit it.
