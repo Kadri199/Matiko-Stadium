@@ -17,14 +17,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: matiko-event-push
-  cancel-in-progress: false
+# Run each event independently so a burst of chat messages does not wait behind
+# one global notification queue. Each event has its own idempotency key in Firestore.
 
 jobs:
   send:
     if: ${{ inputs.event_type != '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
