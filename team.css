@@ -75,3 +75,28 @@
 .team-admin-chat-panel .section-title,.team-directory-panel .section-title{padding-bottom:12px;border-bottom:1px solid #e8f0ea}
 @media(max-width:850px){.profile-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.profile-shortcuts{grid-template-columns:1fr;gap:9px}.profile-shortcut{padding:12px}.profile-shortcut .shortcut-icon{flex-basis:38px;width:38px;height:38px}}
+
+
+/* Collapsible dashboard sections */
+.profile-shortcut{cursor:pointer}
+.profile-shortcut[aria-expanded="true"]{border-color:#83b99a;background:linear-gradient(145deg,#eaf7ee,#fff)}
+.panel.is-collapsed>:not(.section-title){display:none!important}
+.panel.is-collapsed .section-title{margin-bottom:0}
+.panel.is-collapsed .section-title:after,.panel:not(.is-collapsed) .section-title:after{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:#e8f5ec;color:#176044;font-size:20px;font-weight:900}
+.panel.is-collapsed .section-title:after{content:"＋"}
+.panel:not(.is-collapsed) .section-title:after{content:"−"}
+.panel{scroll-margin-top:18px}
+.team-directory-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.team-directory-search-wrap{display:flex;align-items:center;gap:8px;flex:1;max-width:480px;padding:0 13px;border:1px solid #dce9df;border-radius:13px;background:#f8fbf9;color:#658071}
+.team-directory-search-wrap span{font-size:23px}
+.team-directory-search-wrap input{width:100%;min-width:0;padding:11px 0;border:0;outline:0;background:transparent;font:13px Cairo,sans-serif;color:var(--ink)}
+.team-directory-count{padding:6px 11px;border-radius:999px;background:#e9f5ec;color:#216442;font-size:11px;font-weight:900;white-space:nowrap}
+.team-directory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.team-directory-card{display:flex;align-items:center;flex-wrap:nowrap;gap:12px;min-width:0;padding:13px 14px;border:1px solid #e0ebe3;border-radius:15px;background:#fff;box-shadow:0 4px 14px #123c2208;transition:border-color .18s,transform .18s,box-shadow .18s}
+.team-directory-card:hover{transform:translateY(-2px);border-color:#a9cdb3;box-shadow:0 8px 20px #123c2212}
+.team-directory-avatar{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;border-radius:14px;background:linear-gradient(145deg,#0b3d2e,#23845c);color:#fff;font-size:19px;font-weight:900}
+.team-directory-info{display:grid;gap:2px;flex:1;min-width:0}
+.team-directory-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#174b35;font-size:13px}
+.team-directory-info small{color:#839187;font-size:10px}
+.team-directory-card .btn{flex:0 0 auto;padding:8px 12px;font-size:11px;white-space:nowrap}
+@media(max-width:650px){.team-directory-list{grid-template-columns:1fr}.team-directory-toolbar{align-items:stretch}.team-directory-search-wrap{max-width:none}.team-directory-card{padding:11px}.team-directory-card .btn{flex:0 0 auto}.team-directory-count{align-self:center}}
