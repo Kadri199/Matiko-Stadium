@@ -250,7 +250,7 @@ service cloud.firestore {
       allow create: if canUseChallengeCalls() && validChallengeCallCreate();
       allow update: if canUseChallengeCalls()
         && request.auth.uid in resource.data.participantUids
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt"])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
         && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
       allow delete: if false;
       match /callerCandidates/{candidateId} {
