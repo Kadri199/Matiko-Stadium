@@ -308,20 +308,33 @@ async function watchTeamDirectory(){
       const d=item.data(),other=(d.participantNames||[])[(d.participantUids||[]).findIndex(uid=>uid!==currentUser.uid)]||"فريق";
       const card=document.createElement("article");card.className="team-direct-chat-row";
       const label=document.createElement("strong");label.textContent="محادثة مع "+other;
-      const open=document.createElement("button");open.type="button";open.className="btn btn-outline";open.textContent="فتح";open.onclick=()=>openTeamDirectChat((d.participantUids||[]).find(uid=>uid!==currentUser.uid),other);
-      const del=document.createElement("button");del.type="button";del.className="btn btn-outline";del.textContent="🗑️ حذف من قائمتي";del.onclick=async()=>{if(!confirm("ستختفي المحادثة من قائمتك فقط. ستبقى المحادثة ورسائلها ظاهرة للفريق الآخر، ويمكنك فتحها مجدداً لاحقاً. هل تريد المتابعة؟"))return;del.disabled=true;try{const hidden=[...new Set([...(d.hiddenFor||[]),currentUser.uid])];await updateDoc(doc(db,"teamConversations",item.id),{hiddenFor:hidden,updatedAt:serverTimestamp()});card.remove();}catch(e){del.disabled=false;alert("تعذر إخفاء المحادثة من قائمتك: "+e.message);}};
+      const open=document.createElement("button");open.type="button";open.className="btn btn-outline";open.textContent="فتح";open.onclick=()=>openTeamDirectChat((d.participantUids||[]).find(uid=>uid!==currentUser.uid),other,item.id);
+      const del=document.createElement("button");del.type="button";del.className="btn btn-outline";del.textContent="🗑️ حذف من قائمتي";del.onclick=async()=>{if(!confirm("ستختفي المحادثة من قائمتك فقط. ستختفي من قائمتك نهائياً. سيحتفظ الفريق الآخر بها، وإذا راسلت هذا الفريق لاحقاً ستُنشأ محادثة جديدة منفصلة. هل تريد المتابعة؟"))return;del.disabled=true;try{const hidden=[...new Set([...(d.hiddenFor||[]),currentUser.uid])];await updateDoc(doc(db,"teamConversations",item.id),{hiddenFor:hidden,updatedAt:serverTimestamp()});card.remove();}catch(e){del.disabled=false;alert("تعذر إخفاء المحادثة من قائمتك: "+e.message);}};
       card.append(label,open,del);chats.append(card);
     });
   }catch(e){list.textContent="تعذر تحميل قائمة الفرق: "+e.message;}
 }
-async function openTeamDirectChat(otherUid,otherName){
+async function openTeamDirectChat(otherUid,otherName,preferredConversationId=null){
   if(!otherUid||!currentUser||!profile)return;
-  const pair=[currentUser.uid,otherUid].sort(),id=pair.join("__");
-  const conversationRef=doc(db,"teamConversations",id);
+  const pair=[currentUser.uid,otherUid].sort();
+  let id=preferredConversationId||null;
+  let conversationRef=id?doc(db,"teamConversations",id):null;
   try{
-    const existing=await getDoc(conversationRef);
-    if(existing.exists()) await updateDoc(conversationRef,{hiddenFor:(existing.data().hiddenFor||[]).filter(uid=>uid!==currentUser.uid),updatedAt:serverTimestamp()});
-    else await setDoc(conversationRef,{participantUids:pair,participantNames:pair.map(uid=>uid===currentUser.uid?(profile.fullName||"فريق"):otherName),hiddenFor:[],createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    if(!id){
+      const candidates=await getDocs(query(collection(db,"teamConversations"),where("participantUids","array-contains",currentUser.uid)));
+      const active=candidates.docs.filter(item=>{
+        const data=item.data();
+        return (data.participantUids||[]).includes(otherUid)&&!(data.hiddenFor||[]).includes(currentUser.uid);
+      }).sort((x,y)=>(y.data().updatedAt?.seconds||0)-(x.data().updatedAt?.seconds||0))[0];
+      if(active){id=active.id;conversationRef=active.ref;}
+    }
+    if(!id){
+      conversationRef=doc(collection(db,"teamConversations"));id=conversationRef.id;
+      await setDoc(conversationRef,{participantUids:pair,participantNames:pair.map(uid=>uid===currentUser.uid?(profile.fullName||"فريق"):otherName),hiddenFor:[],createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    }else if(preferredConversationId){
+      const existing=await getDoc(conversationRef);
+      if(!existing.exists()||(existing.data().hiddenFor||[]).includes(currentUser.uid))throw new Error("هذه المحادثة لم تعد متاحة في قائمتك.");
+    }
   }catch(e){alert("تعذر فتح المحادثة: "+e.message);return;}
   const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10020;background:#071b13b8;display:flex;align-items:center;justify-content:center;padding:12px";
   const panel=document.createElement("section");panel.dir="rtl";panel.style.cssText="width:min(640px,100%);height:min(82vh,720px);display:flex;flex-direction:column;background:#fff;border-radius:18px;padding:16px;font-family:Cairo,sans-serif;color:#18352b";
@@ -344,7 +357,7 @@ async function openTeamDirectChat(otherUid,otherName){
       const who=document.createElement("strong"),body=document.createElement("div"),time=document.createElement("small");who.textContent=d.senderName||"فريق";body.textContent=d.text||"";body.style.whiteSpace="pre-wrap";time.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString("ar-DZ"):"";bubble.append(who,body,time);messages.append(bubble);
     });messages.scrollTop=messages.scrollHeight;
   },e=>messages.textContent="تعذر تحميل الرسائل: "+e.message);
-  form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const latest=await getDoc(conversationRef);const hidden=(latest.data()?.hiddenFor||[]).filter(uid=>uid!==currentUser.uid);await updateDoc(conversationRef,{hiddenFor:hidden,updatedAt:serverTimestamp()});const sentMessage=await addDoc(collection(db,"teamConversations",id,"messages"),{senderUid:currentUser.uid,senderName:profile.fullName||"فريق",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("teamDirect",id,currentUser.uid,profile.fullName||"فريق",[otherUid],value,sentMessage.id);input.value="";}catch(err){alert("تعذر إرسال الرسالة: "+err.message);}finally{send.disabled=false;input.focus();}};
+  form.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{await updateDoc(conversationRef,{updatedAt:serverTimestamp()});const sentMessage=await addDoc(collection(db,"teamConversations",id,"messages"),{senderUid:currentUser.uid,senderName:profile.fullName||"فريق",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("teamDirect",id,currentUser.uid,profile.fullName||"فريق",[otherUid],value,sentMessage.id);input.value="";}catch(err){alert("تعذر إرسال الرسالة: "+err.message);}finally{send.disabled=false;input.focus();}};
 }
 
 function openChallengeChat(challengeId, challengeTitle, senderName, participantUids=[]){
