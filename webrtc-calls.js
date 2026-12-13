@@ -50,19 +50,29 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   bar.className = "matiko-call-bar";
   bar.dir = "rtl";
   bar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding:9px;background:#edf6ef;border:1px solid #d7e9dc;border-radius:12px;font:700 12px Cairo,sans-serif";
+  const callButton = document.createElement("button");
+  callButton.type = "button";
+  callButton.textContent = "📞 اتصال";
+  callButton.style.cssText = "border:0;border-radius:9px;padding:9px 16px;background:#116149;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
   const audioButton = document.createElement("button");
   audioButton.type = "button";
-  audioButton.textContent = "📞 اتصال صوتي";
+  audioButton.textContent = "📞 صوت فقط";
   const videoButton = document.createElement("button");
   videoButton.type = "button";
-  videoButton.textContent = "📹 اتصال فيديو";
+  videoButton.textContent = "📹 صوت + فيديو";
   [audioButton, videoButton].forEach(button => {
-    button.style.cssText = "border:0;border-radius:9px;padding:9px 13px;background:#116149;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
+    button.style.cssText = "border:0;border-radius:9px;padding:9px 13px;background:#2563eb;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
   });
+  const choiceBox = document.createElement("div");
+  choiceBox.style.cssText = "display:none;align-items:center;gap:7px;flex-wrap:wrap";
+  choiceBox.append(audioButton, videoButton);
   const status = document.createElement("span");
   status.textContent = "المكالمات عبر الإنترنت";
   status.style.cssText = "color:#527060;font-weight:600";
-  bar.append(audioButton, videoButton, status);
+  bar.append(callButton, choiceBox, status);
+  callButton.onclick = () => {
+    choiceBox.style.display = choiceBox.style.display === "flex" ? "none" : "flex";
+  };
   form.append(bar);
 
   let currentCall = null;
@@ -322,8 +332,8 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     });
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
 
-  audioButton.onclick = () => startCall("audio");
-  videoButton.onclick = () => startCall("video");
+  audioButton.onclick = () => { choiceBox.style.display = "none"; startCall("audio"); };
+  videoButton.onclick = () => { choiceBox.style.display = "none"; startCall("video"); };
   setStatus("جاهز للاتصال. اسمح باستخدام الميكروفون أو الكاميرا عند الطلب.");
   return () => {
     incomingStop?.(); incomingStop = null;
