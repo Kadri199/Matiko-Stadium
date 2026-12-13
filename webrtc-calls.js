@@ -367,7 +367,19 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       reject.type = "button"; reject.textContent = "تجاهل";
       reject.style.cssText = "border:0;border-radius:8px;padding:8px 12px;background:#a83232;color:#fff;font:800 12px Cairo,sans-serif";
       accept.onclick = () => acceptCall(callRef, data, card);
-      reject.onclick = () => { card.remove(); incomingCards.delete(change.doc.id); };
+      reject.onclick = async () => {
+        reject.disabled = true;
+        reject.textContent = "جارٍ الرفض...";
+        try {
+          await updateDoc(callRef, { status: "rejected" });
+          card.remove();
+          incomingCards.delete(change.doc.id);
+        } catch (error) {
+          console.error("Reject call failed:", error);
+          reject.disabled = false;
+          reject.textContent = "تعذر الرفض - أعد المحاولة";
+        }
+      };
       card.append(label, accept, reject);
       document.body.append(card);
       incomingCards.set(change.doc.id, card);
