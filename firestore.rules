@@ -247,10 +247,11 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly(["participantUids","participantNames","hiddenFor","createdAt","updatedAt"]);
-      // Allow a signed-in participant to check the deterministic pair document
-      // before it exists; actual existing conversation data remains participant-only.
-      allow get: if signedIn()
-        && (conversationId.matches('^' + request.auth.uid + '__.+
+      // Permit checking a deterministic pair document before first creation.
+      // Existing conversations remain readable only by their actual participants.
+      allow get: if signedIn() && (
+        (!exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && (conversationId.matches('^' + request.auth.uid + '__.+
       allow update: if isConversationParticipant()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
         && request.resource.data.hiddenFor is list
@@ -555,7 +556,7 @@ service cloud.firestore {
     }
   }
 })
-          || conversationId.matches('^.+__' + request.auth.uid + '
+            || conversationId.matches('^.+__' + request.auth.uid + '
       allow update: if isConversationParticipant()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
         && request.resource.data.hiddenFor is list
@@ -859,7 +860,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
   }
-}));
+})))
+        || isConversationParticipant()
+      );
       allow list: if isConversationParticipant();
       allow update: if isConversationParticipant()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
