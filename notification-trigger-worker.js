@@ -17,7 +17,8 @@ const ALLOWED_EVENTS = {
   challenge_published: "team",
   admin_booking_created: "owner",
   news_published: "owner",
-  booking_decision: "owner"
+  booking_decision: "owner",
+  call_invite: "any"
 };
 
 function json(data, status = 200) {
@@ -106,7 +107,7 @@ export default {
     if (!requiredRole) return json({ error: "Unsupported notification event" }, 400);
 
     const actualRole = identity.email === OWNER_EMAIL ? "owner" : "team";
-    if (actualRole !== requiredRole) {
+    if (requiredRole !== "any" && actualRole !== requiredRole) {
       return json({ error: "This account cannot trigger that event" }, 403);
     }
 
@@ -124,6 +125,9 @@ export default {
     copyString("newsId");
     copyString("status", 20);
     copyString("previousStatus", 20);
+    copyString("chatCollection", 60);
+    copyString("chatId", 140);
+    copyString("callId", 140);
 
     if (!/^[A-Za-z0-9_-]{12,100}$/.test(eventData.eventId)) {
       return json({ error: "A valid event ID is required" }, 400);
@@ -134,7 +138,8 @@ export default {
       challenge_published: ["challengeId"],
       admin_booking_created: ["bookingId"],
       news_published: ["newsId"],
-      booking_decision: ["bookingId", "status"]
+      booking_decision: ["bookingId", "status"],
+      call_invite: ["chatCollection", "chatId", "callId"]
     }[eventType];
     if (requiredFields.some(key => !eventData[key])) {
       return json({ error: "Missing event reference" }, 400);
