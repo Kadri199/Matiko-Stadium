@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { readPublicRows } from "./supabase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
+import { attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=global-popup-fix-20261213d";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -85,6 +86,7 @@ function showApprovedMatch(match){
 }
 let authMode = "login";
 let currentUser = null;
+let stopHomepageIncomingCalls = null;
 
 function showMessage(id, message, isError = true) {
   const el = $(id);
@@ -866,6 +868,8 @@ $("teamLogout").addEventListener("click", async () => {
 });
 
 onAuthStateChanged(auth, async user => {
+  stopHomepageIncomingCalls?.();
+  stopHomepageIncomingCalls = null;
   currentUser = user;
   configureBookingModalForCurrentUser();
   populateOpponentOptions();
@@ -888,6 +892,13 @@ onAuthStateChanged(auth, async user => {
       const profile = await getDoc(doc(db, "users", user.uid));
       if (auth.currentUser?.uid === user.uid && profile.exists() && profile.data().role === "team") {
         const accountTeamName = String(profile.data().fullName || "").trim();
+        // Keep incoming-call popups and ringtone active on the public homepage
+        // whenever a team account is signed in, not only inside team.html.
+        stopHomepageIncomingCalls?.();
+        stopHomepageIncomingCalls = attachGlobalIncomingCallListener({
+          user,
+          currentName: accountTeamName || "فريق"
+        });
         $("headerTeamName").textContent = accountTeamName || "فريقي";
         $("teamOne").value = accountTeamName;
         teamHeader.classList.remove("hidden");
