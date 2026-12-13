@@ -277,8 +277,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
         && request.resource.data.hiddenFor is list
         && request.resource.data.hiddenFor.hasOnly(resource.data.participantUids)
+        && request.resource.data.hiddenFor.toSet().difference(resource.data.hiddenFor.toSet()).hasOnly([request.auth.uid])
+        && resource.data.hiddenFor.toSet().difference(request.resource.data.hiddenFor.toSet()).hasOnly([request.auth.uid])
         && request.resource.data.updatedAt is timestamp;
-      allow delete: if isConversationParticipant();
+      allow delete: if false;
     }
     match /teamConversations/{conversationId}/messages/{messageId} {
       function canUseTeamConversation() {
@@ -297,7 +299,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.keys().hasOnly(["senderUid","senderName","text","createdAt"]);
       allow update: if false;
-      allow delete: if canUseTeamConversation();
+      allow delete: if false;
     }
 
     match /teamConversations/{conversationId}/calls/{callId} {
@@ -322,7 +324,7 @@ service cloud.firestore {
         && request.auth.uid in resource.data.participantUids
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
         && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
-      allow delete: if canUseTeamDirectCalls() && request.auth.uid in resource.data.participantUids;
+      allow delete: if false;
       match /callerCandidates/{candidateId} {
         function canUseTeamCallerCandidates() {
           let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
@@ -332,7 +334,7 @@ service cloud.firestore {
         allow create: if canUseTeamCallerCandidates()
           && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.callerUid == request.auth.uid;
         allow update: if false;
-        allow delete: if canUseTeamCallerCandidates();
+        allow delete: if false;
       }
       match /calleeCandidates/{candidateId} {
         function canUseTeamCalleeCandidates() {
@@ -343,7 +345,7 @@ service cloud.firestore {
         allow create: if canUseTeamCalleeCandidates()
           && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
         allow update: if false;
-        allow delete: if canUseTeamCalleeCandidates();
+        allow delete: if false;
       }
     }
 
