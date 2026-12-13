@@ -154,6 +154,8 @@ async function createFirstChatPushNotifications(chatType,chatId,senderUid,sender
     });
   }catch(error){
     console.warn("Message sent successfully; push notification could not be queued:",error);
+    const notice=$("pageMessage");
+    if(notice)showMessage("pageMessage","تم إرسال الرسالة، لكن تعذر تشغيل إشعار الطرف الآخر: "+(error?.message||"خطأ غير معروف"),true);
   }
 }
 
@@ -307,7 +309,7 @@ async function watchTeamDirectory(){
       const card=document.createElement("article");card.className="team-direct-chat-row";
       const label=document.createElement("strong");label.textContent="محادثة مع "+other;
       const open=document.createElement("button");open.type="button";open.className="btn btn-outline";open.textContent="فتح";open.onclick=()=>openTeamDirectChat((d.participantUids||[]).find(uid=>uid!==currentUser.uid),other);
-      const del=document.createElement("button");del.type="button";del.className="btn btn-outline";del.textContent="حذف من قائمتي";del.onclick=async()=>{if(!confirm("سيتم إخفاء المحادثة من قائمتك فقط. هل تريد المتابعة؟"))return;try{await updateDoc(doc(db,"teamConversations",item.id),{hiddenFor:[...new Set([...(d.hiddenFor||[]),currentUser.uid])]});card.remove();}catch(e){alert("تعذر حذف المحادثة: "+e.message);}};
+      const del=document.createElement("button");del.type="button";del.className="btn btn-outline";del.textContent="🗑️ حذف المحادثة نهائياً";del.onclick=async()=>{if(!confirm("سيتم حذف المحادثة وجميع رسائلها وسجلات مكالماتها نهائياً من قاعدة البيانات للطرفين. لا يمكن التراجع. هل تريد المتابعة؟"))return;del.disabled=true;try{const conversationRef=doc(db,"teamConversations",item.id);const latest=await getDoc(conversationRef);if(!latest.exists())throw new Error("المحادثة غير موجودة.");if(!(latest.data().participantUids||[]).includes(currentUser.uid))throw new Error("ليس لديك صلاحية حذف هذه المحادثة.");const messagesSnap=await getDocs(collection(db,"teamConversations",item.id,"messages"));for(const message of messagesSnap.docs)await deleteDoc(message.ref);const callsSnap=await getDocs(collection(db,"teamConversations",item.id,"calls"));for(const call of callsSnap.docs){for(const sub of ["callerCandidates","calleeCandidates"]){const candidates=await getDocs(collection(db,"teamConversations",item.id,"calls",call.id,sub));for(const candidate of candidates.docs)await deleteDoc(candidate.ref);}await deleteDoc(call.ref);}await deleteDoc(conversationRef);card.remove();alert("تم حذف المحادثة ورسائلها وسجلات مكالماتها نهائياً للطرفين.");}catch(e){del.disabled=false;alert("تعذر حذف المحادثة نهائياً: "+e.message);}};
       card.append(label,open,del);chats.append(card);
     });
   }catch(e){list.textContent="تعذر تحميل قائمة الفرق: "+e.message;}
