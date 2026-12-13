@@ -615,9 +615,12 @@ async function createFirstChatPushNotifications(chatType,chatId,senderUid,sender
     senderUid,
     read:false,
     createdAt:serverTimestamp()
-  const chatCollection=({teamDirect:"teamConversations",adminDirect:"adminConversations",adminGroup:"adminGroupConversations",challenge:"challenges"})[chatType];
-  if(chatCollection&&messageId){try{await triggerMatikoNotification("chat_message",{chatCollection,chatId:String(chatId),messageId:String(messageId)});}catch(error){console.warn("Chat message push could not be queued:",error);}}
   })));
+  const chatCollection=({teamDirect:"teamConversations",adminDirect:"adminConversations",adminGroup:"adminGroupConversations",challenge:"challenges"})[chatType];
+  if(chatCollection&&messageId){
+    try{await triggerMatikoNotification("chat_message",{chatCollection,chatId:String(chatId),messageId:String(messageId)});}
+    catch(error){console.warn("Chat message push could not be queued:",error);}
+  }
 }
 
 function openAdminDirectChat(teamUid,teamName){
