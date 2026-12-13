@@ -312,7 +312,10 @@ service cloud.firestore {
         let participants = get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
         return request.resource.data.callerUid == request.auth.uid
           && request.resource.data.callerName is string
-          && request.resource.data.participantUids == participants
+          && request.resource.data.participantUids is list
+          && request.resource.data.participantUids.size() == participants.size()
+          && request.resource.data.participantUids.hasAll(participants)
+          && participants.hasAll(request.resource.data.participantUids)
           && request.resource.data.mediaType in ["audio","video"]
           && request.resource.data.status == "ringing"
           && request.resource.data.createdAt is timestamp
