@@ -60,7 +60,7 @@ jobs:
               marker = "dependencies {"
               if marker not in source:
                   raise SystemExit("Could not find Android app dependencies block.")
-              source = source.replace(marker, marker + "\\n" + dependency, 1)
+              source = source.replace(marker, marker + "\n" + dependency, 1)
               gradle.write_text(source, encoding="utf-8")
           print("Firebase Messaging SDK dependency configured.")
           PY
