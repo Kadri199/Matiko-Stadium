@@ -491,6 +491,14 @@ service cloud.firestore {
       }
     }
 
+    // Collection-group listener for incoming calls on every signed-in screen.
+    // Access is restricted to call documents that explicitly include the user.
+    match /{path=**}/calls/{callId} {
+      allow read: if signedIn()
+        && resource.data.participantUids is list
+        && request.auth.uid in resource.data.participantUids;
+    }
+
     // Everything else remains closed until its data model and permissions
     // are implemented deliberately.
     // Private in-profile notifications: owner creates them; each team reads and marks only its own.
