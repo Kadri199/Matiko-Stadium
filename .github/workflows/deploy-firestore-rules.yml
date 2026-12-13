@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "firestore.rules"
+      - "firestore.indexes.json"
       - "firebase.json"
       - ".github/workflows/deploy-firestore-rules.yml"
   workflow_dispatch:
@@ -34,4 +35,4 @@ jobs:
         run: npm install --global firebase-tools
 
       - name: Deploy Firestore security rules
-        run: firebase deploy --only firestore:rules --project matiko-stadium --non-interactive
+        run: firebase deploy --only firestore:rules,firestore:indexes --project matiko-stadium --non-interactive
