@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { triggerMatikoNotification } from "./push-trigger.js";
 import {
   collection, doc, setDoc, updateDoc, addDoc, onSnapshot, query, where, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -253,6 +254,13 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       const offer = await currentPeer.createOffer();
       await currentPeer.setLocalDescription(offer);
       await updateDoc(callRef, { offer: { type: offer.type, sdp: offer.sdp } });
+      // Best-effort push alert for recipients whose app is backgrounded or closed.
+      // The live WebRTC session still starts only after the recipient opens the app.
+      triggerMatikoNotification("call_invite", {
+        chatCollection: String(basePath[0] || ""),
+        chatId: String(basePath[1] || ""),
+        callId: callRef.id
+      }).catch(error => console.warn("Incoming-call push could not be queued:", error));
       setStatus("جارٍ الاتصال بالمشارك...");
       watchCurrentCall(callRef, true);
     } catch (error) {
