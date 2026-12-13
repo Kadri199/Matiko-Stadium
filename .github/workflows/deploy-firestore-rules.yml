@@ -26,6 +26,25 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
+      - name: Verify deployment identity
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+          if (!credentialsPath || !fs.existsSync(credentialsPath)) {
+            throw new Error('Google credentials file was not created by the auth step.');
+          }
+          const credentials = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
+          console.log('GitHub Actions authenticated as:', credentials.client_email);
+          console.log('Credential project_id:', credentials.project_id);
+          if (credentials.client_email !== 'github-firestore-deployer@matiko-stadium.iam.gserviceaccount.com') {
+            throw new Error('Unexpected service account in FIREBASE_SERVICE_ACCOUNT secret.');
+          }
+          if (credentials.project_id !== 'matiko-stadium') {
+            throw new Error('The service-account key belongs to a different Google Cloud project.');
+          }
+          NODE
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
