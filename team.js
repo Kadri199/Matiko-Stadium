@@ -61,7 +61,7 @@ async function prepareTeamPushNotifications(){
     });
     await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
       const target=action.notification?.data?.url;
-      if(typeof target==="string"&&target.startsWith("/"))location.href=target;
+      if(typeof target==="string"&&(target.startsWith("/")||target.startsWith("https://kadri199.github.io/Matiko-Stadium/")))location.href=target;
     });
     teamPushListenersReady=true;
   }
