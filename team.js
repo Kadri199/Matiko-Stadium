@@ -1,5 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
+import { registerMatikoWebPush } from "./web-push.js";
 import { attachChatCalling } from "./webrtc-calls.js?v=incoming-call-push-20261213";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
@@ -27,7 +28,14 @@ let activePushUid=null;
 let teamPushListenersReady=false;
 let teamPushTokenRegistered=false;
 async function prepareTeamPushNotifications(){
-  if(!window.Capacitor?.isNativePlatform?.()||!currentUser?.uid)return;
+  if(!currentUser?.uid)return;
+  if(!window.Capacitor?.isNativePlatform?.()){
+    if("Notification" in window && Notification.permission==="granted"){
+      try{const result=await registerMatikoWebPush(currentUser);teamPushTokenRegistered=result.registered;}
+      catch(error){console.warn("Web push registration unavailable:",error);}
+    }
+    return;
+  }
   activePushUid=currentUser.uid;
   const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
   if(!PushNotifications)return;
@@ -66,8 +74,10 @@ async function refreshTeamPushButton(){
   const note=$("pushActivationMessage");
   if(!button)return;
   if(!window.Capacitor?.isNativePlatform?.()){
-    button.classList.add("hidden");
-    if(note)note.textContent="لتفعيل الإشعارات، افتح تطبيق Matiko Stadium المثبّت على هاتفك.";
+    const granted="Notification" in window && Notification.permission==="granted";
+    button.classList.remove("hidden");
+    button.textContent=granted?"🔄 تحديث إشعارات المتصفح":"🔔 تفعيل إشعارات المتصفح";
+    if(note)note.textContent=granted?"إشعارات المتصفح مفعّلة على هذا الجهاز.":"اسمح بالإشعارات ليصلك تنبيه الرسائل والمكالمات حتى عند إغلاق الموقع.";
     return;
   }
   try{
@@ -86,6 +96,13 @@ async function activateTeamNotifications(){
   if(!currentUser?.uid)return;
   button.disabled=true;
   try{
+    if(!window.Capacitor?.isNativePlatform?.()){
+      const result=await registerMatikoWebPush(currentUser,{requestPermission:true});
+      if(!result.registered)throw new Error("لم يتم منح إذن الإشعارات للمتصفح.");
+      teamPushTokenRegistered=true;
+      showMessage("pushActivationMessage","تم تفعيل إشعارات المتصفح بنجاح.");
+      return;
+    }
     await prepareTeamPushNotifications();
     const PushNotifications=window.Capacitor?.Plugins?.PushNotifications;
     if(!PushNotifications)throw new Error("خدمة الإشعارات غير متاحة. حدّث تطبيق Matiko Stadium.");
