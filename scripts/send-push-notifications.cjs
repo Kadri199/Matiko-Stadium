@@ -398,7 +398,8 @@ async function buildEventNotification(eventType, data) {
       bookingId: "",
       callId,
       chatCollection,
-      chatId
+      chatId,
+      mediaType: call.mediaType || "audio"
     };
   }
 
@@ -491,13 +492,16 @@ async function sendEventPush(eventType, data) {
         }
         const response = await messaging.sendEachForMulticast({
           tokens: batch.map(item => item.token),
-          notification: { title: event.title, body: event.body },
+          ...(event.callId ? {} : { notification: { title: event.title, body: event.body } }),
           data: {
             notificationId: notificationRef.id,
             type: event.type,
             callId: event.callId || "",
             chatCollection: event.chatCollection || "",
             chatId: event.chatId || "",
+            mediaType: event.mediaType || "audio",
+            title: event.title || "مكالمة واردة",
+            body: event.body || "لديك مكالمة واردة",
             url: clickUrl.href
           },
           android: {
