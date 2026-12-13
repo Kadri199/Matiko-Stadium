@@ -334,6 +334,41 @@ async function buildEventNotification(eventType, data) {
     };
   }
 
+  if (eventType === "chat_message") {
+    const allowedCollections = new Set(["teamConversations", "adminConversations", "adminGroupConversations", "challenges"]);
+    const chatCollection = String(data.chatCollection || "");
+    const chatId = String(data.chatId || "");
+    const messageId = String(data.messageId || "");
+    if (!allowedCollections.has(chatCollection) || !chatId || !messageId) throw new Error("Invalid chat message reference.");
+    const chatRef = db.collection(chatCollection).doc(chatId);
+    const messageSnapshot = await chatRef.collection("messages").doc(messageId).get();
+    if (!messageSnapshot.exists) throw new Error("Chat message was not found.");
+    const message = messageSnapshot.data();
+    if (message.senderUid !== actorUid) throw new Error("Chat message sender does not match the signed-in account.");
+    let recipients = [];
+    if (chatCollection === "teamConversations" || chatCollection === "adminGroupConversations") {
+      const chatSnapshot = await chatRef.get();
+      if (!chatSnapshot.exists) throw new Error("Chat conversation was not found.");
+      recipients = Array.isArray(chatSnapshot.data().participantUids) ? chatSnapshot.data().participantUids : [];
+    } else if (chatCollection === "adminConversations") {
+      recipients = [OWNER_UID, chatId];
+    } else {
+      const challengeSnapshot = await chatRef.get();
+      if (!challengeSnapshot.exists) throw new Error("Challenge conversation was not found.");
+      const challenge = challengeSnapshot.data();
+      recipients = [OWNER_UID, challenge.teamUid, challenge.acceptedByUid].filter(Boolean);
+    }
+    recipients = [...new Set(recipients)].filter(uid => uid && uid !== actorUid);
+    if (!recipients.length) throw new Error("Chat message has no recipients.");
+    return {
+      recipients,
+      title: "💬 رسالة جديدة من " + String(message.senderName || "مشارك"),
+      body: String(message.text || "لديك رسالة جديدة").slice(0, 140),
+      type: "chat_message",
+      bookingId: ""
+    };
+  }
+
   if (eventType === "call_invite") {
     const allowedCollections = new Set(["teamConversations", "adminConversations", "adminGroupConversations", "challenges"]);
     const chatCollection = String(data.chatCollection || "");
