@@ -334,6 +334,35 @@ async function buildEventNotification(eventType, data) {
     };
   }
 
+  if (eventType === "call_invite") {
+    const allowedCollections = new Set(["teamConversations", "adminConversations", "adminGroupConversations", "challenges"]);
+    const chatCollection = String(data.chatCollection || "");
+    const chatId = String(data.chatId || "");
+    const callId = String(data.callId || "");
+    if (!allowedCollections.has(chatCollection) || !chatId || !callId) {
+      throw new Error("Invalid call conversation reference.");
+    }
+    const callSnapshot = await db.collection(chatCollection).doc(chatId).collection("calls").doc(callId).get();
+    if (!callSnapshot.exists) throw new Error("Incoming call record was not found.");
+    const call = callSnapshot.data();
+    if (call.callerUid !== actorUid || call.status !== "ringing" || !call.offer) {
+      throw new Error("Call is not a valid active invitation from this account.");
+    }
+    const recipients = [...new Set(Array.isArray(call.participantUids) ? call.participantUids : [])]
+      .filter(uid => uid && uid !== actorUid);
+    if (!recipients.length) throw new Error("Call has no other recipients.");
+    return {
+      recipients,
+      title: call.mediaType === "video" ? "📹 مكالمة فيديو واردة" : "📞 مكالمة صوتية واردة",
+      body: String(call.callerName || "فريق Matiko Stadium") + " يتصل بك الآن.",
+      type: "incoming_call",
+      bookingId: "",
+      callId,
+      chatCollection,
+      chatId
+    };
+  }
+
   throw new Error("Unsupported event type: " + eventType);
 }
 
@@ -390,6 +419,7 @@ async function sendEventPush(eventType, data) {
           eventId
         };
         if (event.newsId) record.newsId = event.newsId;
+        if (event.callId) { record.callId = event.callId; record.chatCollection = event.chatCollection; record.chatId = event.chatId; }
         await notificationRef.create(record);
         notificationRecords++;
       }
@@ -419,11 +449,14 @@ async function sendEventPush(eventType, data) {
           data: {
             notificationId: notificationRef.id,
             type: event.type,
+            callId: event.callId || "",
+            chatCollection: event.chatCollection || "",
+            chatId: event.chatId || "",
             url: uid === OWNER_UID ? "/Matiko-Stadium/admin.html" : "/Matiko-Stadium/team.html"
           },
           android: {
             priority: "high",
-            notification: { sound: "default" }
+            notification: { sound: "default", tag: event.callId ? "matiko-call-" + event.callId : "matiko-" + event.type, priority: event.callId ? "max" : "high" }
           }
         });
         successfulDeliveries += response.successCount;
