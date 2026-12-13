@@ -42,3 +42,19 @@
 
 .team-admin-message-toggle{display:block;width:100%;text-align:right;border:1px solid #c9d9ce;border-radius:9px;background:#f0f7f2;color:#245b3e;padding:8px 11px;font:600 12px Cairo,sans-serif;cursor:pointer}
 .team-admin-message-toggle:focus-visible{outline:2px solid #2b8a57;outline-offset:2px}
+
+
+/* Team directory and direct-message workspace */
+.team-directory-list,.team-direct-chats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.team-directory-card,.team-direct-chat-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:linear-gradient(135deg,#f8fcf9,#edf6f0);border:1px solid #dcebe0;border-radius:14px;padding:14px;box-shadow:0 4px 14px #16452a0a}
+.team-directory-card strong,.team-direct-chat-row strong{color:#174b35;font-size:14px}
+.team-direct-chats{padding-top:8px;border-top:1px solid #e4eee7}
+.team-directory-card .btn,.team-direct-chat-row .btn{font-size:12px;padding:8px 12px}
+.challenge-form{background:#f8fbf9;border:1px solid #e4eee7;border-radius:16px;padding:16px}
+.challenge-card{border:1px solid #dce9df;border-radius:16px;padding:16px;background:linear-gradient(145deg,#fff,#f7fbf8);box-shadow:0 6px 18px #123c2208;transition:transform .18s,box-shadow .18s}
+.challenge-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #123c2212}
+.challenge-card h3{font-size:17px;color:#164b34}
+.challenge-card .meta{display:flex;gap:8px;flex-wrap:wrap;color:#557264;font-weight:700}
+.challenge-card .card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.challenge-card .tag{border-radius:999px;padding:5px 10px;background:#e5f4e9;color:#17603c;font-size:11px;font-weight:800}
+@media(max-width:620px){.team-directory-card,.team-direct-chat-row{align-items:stretch}.team-directory-card .btn,.team-direct-chat-row .btn{flex:1}}
