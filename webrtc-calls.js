@@ -52,7 +52,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   bar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding:9px;background:#edf6ef;border:1px solid #d7e9dc;border-radius:12px;font:700 12px Cairo,sans-serif";
   const callButton = document.createElement("button");
   callButton.type = "button";
-  callButton.textContent = "📞 اتصال";
+  callButton.textContent = "📞";
+  callButton.title = "اتصال صوتي أو فيديو";
+  callButton.setAttribute("aria-label", "اتصال صوتي أو فيديو");
   callButton.style.cssText = "border:0;border-radius:9px;padding:9px 16px;background:#116149;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
   const audioButton = document.createElement("button");
   audioButton.type = "button";
@@ -315,7 +317,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       const callRef = doc(callsRef, change.doc.id);
       const card = document.createElement("div");
       card.dir = "rtl";
-      card.style.cssText = "width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0";
+      card.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20000;width:min(420px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:14px;background:#fff;border:1px solid #b9d8c5;border-radius:14px;box-shadow:0 12px 40px #0004;font:700 13px Cairo,sans-serif;color:#18352b";
       const label = document.createElement("strong");
       label.textContent = (data.mediaType === "video" ? "📹 مكالمة فيديو واردة من " : "📞 مكالمة صوتية واردة من ") + (data.callerName || "مشارك");
       const accept = document.createElement("button");
@@ -327,7 +329,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       accept.onclick = () => acceptCall(callRef, data, card);
       reject.onclick = () => { card.remove(); incomingCards.delete(change.doc.id); };
       card.append(label, accept, reject);
-      bar.append(card);
+      document.body.append(card);
       incomingCards.set(change.doc.id, card);
     });
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
