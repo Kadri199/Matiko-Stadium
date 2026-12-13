@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
 import { registerMatikoWebPush } from "./web-push.js";
-import { attachChatCalling } from "./webrtc-calls.js?v=call-permissions-fix-20261213";
+import { attachChatCalling, attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=popup-ringtone-20261213";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
   collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, setDoc,
@@ -13,6 +13,7 @@ const OWNER_EMAIL = "afterdark706@gmail.com";
 const $ = id => document.getElementById(id);
 let currentUser = null;
 let profile = null;
+let stopGlobalIncomingCalls = null;
 let ready = false;
 let teamResultsUnsubscribers = [];
 const goHome = () => { window.location.assign("https://kadri199.github.io/Matiko-Stadium/"); };
@@ -624,6 +625,8 @@ onAuthStateChanged(auth,async user=>{
     const snap=await getDoc(doc(db,"users",user.uid));
     if(!snap.exists()||snap.data().role!=="team"){await signOut(auth);location.href="index.html";return;}
     profile=snap.data();ready=true;
+    stopGlobalIncomingCalls?.();
+    stopGlobalIncomingCalls = attachGlobalIncomingCallListener({ user, currentName: profile.fullName || "فريق" });
     $("teamName").textContent=profile.fullName||"فريقي";
     $("teamEmail").textContent=user.email||"";
     // Directory publishing must never block the rest of the team dashboard.
