@@ -100,3 +100,19 @@
 .team-directory-info small{color:#839187;font-size:10px}
 .team-directory-card .btn{flex:0 0 auto;padding:8px 12px;font-size:11px;white-space:nowrap}
 @media(max-width:650px){.team-directory-list{grid-template-columns:1fr}.team-directory-toolbar{align-items:stretch}.team-directory-search-wrap{max-width:none}.team-directory-card{padding:11px}.team-directory-card .btn{flex:0 0 auto}.team-directory-count{align-self:center}}
+
+
+/* Each dashboard card owns its content: true inline accordion layout */
+.shortcut-accordion{display:flex;flex-direction:column;min-width:0;border:1px solid #dce8df;border-radius:17px;background:#fff;overflow:hidden;box-shadow:0 5px 18px #153d2508}
+.shortcut-accordion>.profile-shortcut{width:100%;min-height:88px;border:0;border-radius:0;background:transparent;text-align:inherit;font:inherit;cursor:pointer}
+.shortcut-accordion>.profile-shortcut[aria-expanded="true"]{background:linear-gradient(145deg,#f0f8f2,#fff)}
+.shortcut-accordion-content{padding:0 14px 14px;border-top:1px solid #e7eee9}
+.shortcut-accordion-content.is-collapsed{display:none!important}
+.shortcut-accordion-content>.panel{margin:0 0 12px;box-shadow:none}
+.shortcut-accordion-content>.panel:last-child{margin-bottom:0}
+.shortcut-accordion-content>.panel.is-collapsed{display:block}
+.shortcut-accordion-content>.panel.is-collapsed>:not(.section-title){display:initial}
+.shortcut-accordion-content>.panel .section-title:after{display:none!important}
+.profile-shortcuts{align-items:start}
+.profile-shortcut{appearance:none;-webkit-appearance:none}
+@media(max-width:650px){.shortcut-accordion>.profile-shortcut{min-height:78px}.shortcut-accordion-content{padding:0 9px 10px}}
