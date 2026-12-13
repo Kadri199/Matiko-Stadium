@@ -350,13 +350,16 @@ async function buildEventNotification(eventType, data) {
       const chatSnapshot = await chatRef.get();
       if (!chatSnapshot.exists) throw new Error("Chat conversation was not found.");
       recipients = Array.isArray(chatSnapshot.data().participantUids) ? chatSnapshot.data().participantUids : [];
+      if (!recipients.includes(actorUid)) throw new Error("Sender is not a participant in this conversation.");
     } else if (chatCollection === "adminConversations") {
+      if (actorUid !== OWNER_UID && actorUid !== chatId) throw new Error("Sender is not a participant in this conversation.");
       recipients = [OWNER_UID, chatId];
     } else {
       const challengeSnapshot = await chatRef.get();
       if (!challengeSnapshot.exists) throw new Error("Challenge conversation was not found.");
       const challenge = challengeSnapshot.data();
       recipients = [OWNER_UID, challenge.teamUid, challenge.acceptedByUid].filter(Boolean);
+      if (!recipients.includes(actorUid)) throw new Error("Sender is not a participant in this challenge.");
     }
     recipients = [...new Set(recipients)].filter(uid => uid && uid !== actorUid);
     if (!recipients.length) throw new Error("Chat message has no recipients.");
@@ -383,8 +386,9 @@ async function buildEventNotification(eventType, data) {
     if (call.callerUid !== actorUid || call.status !== "ringing" || !call.offer) {
       throw new Error("Call is not a valid active invitation from this account.");
     }
-    const recipients = [...new Set(Array.isArray(call.participantUids) ? call.participantUids : [])]
-      .filter(uid => uid && uid !== actorUid);
+    const participants = [...new Set(Array.isArray(call.participantUids) ? call.participantUids : [])];
+    if (!participants.includes(actorUid)) throw new Error("Caller is not a participant in this conversation.");
+    const recipients = participants.filter(uid => uid && uid !== actorUid);
     if (!recipients.length) throw new Error("Call has no other recipients.");
     return {
       recipients,
