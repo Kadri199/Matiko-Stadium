@@ -141,7 +141,7 @@ function watchTeamNotifications(){
     });
   },error=>showMessage("pageMessage","تعذر تحميل الإشعارات: "+error.message,true));
 }
-async function createFirstChatPushNotifications(chatType,chatId,senderUid,senderName,recipients,preview){
+async function createFirstChatPushNotifications(chatType,chatId,senderUid,senderName,recipients,preview,messageId){
   const uniqueRecipients=[...new Set(recipients)].filter(uid=>uid&&uid!==senderUid);
   await Promise.all(uniqueRecipients.map(uid=>addDoc(collection(db,"notifications"),{
     userUid:uid,
@@ -155,6 +155,8 @@ async function createFirstChatPushNotifications(chatType,chatId,senderUid,sender
     read:false,
     createdAt:serverTimestamp()
   })));
+  const chatCollection=({teamDirect:"teamConversations",adminDirect:"adminConversations",adminGroup:"adminGroupConversations",challenge:"challenges"})[chatType];
+  if(chatCollection&&messageId){try{await triggerMatikoNotification("chat_message",{chatCollection,chatId:String(chatId),messageId:String(messageId)});}catch(error){console.warn("Chat message push could not be queued:",error);}}
 }
 
 let teamAdminMessagesUnsubscribe=null;
