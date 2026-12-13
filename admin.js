@@ -1112,6 +1112,30 @@ $("aboutForm").addEventListener("submit",async e=>{
     message("aboutMessage","تم حفظ معلومات الملعب.");
   }catch(err){message("aboutMessage",err.message,true);}
 });
+async function openIncomingCallFromNotification(){
+  const params=new URLSearchParams(location.search);
+  if(!params.get("incomingCall"))return;
+  const collectionName=params.get("chatCollection"),chatId=params.get("chatId");
+  if(!chatId)return;
+  try{
+    if(collectionName==="adminConversations"){
+      const teamSnap=await getDoc(doc(db,"teamDirectory",chatId));
+      openAdminDirectChat(chatId,teamSnap.exists()?teamSnap.data().fullName||"فريق":"فريق");
+    }else if(collectionName==="adminGroupConversations"){
+      const snap=await getDoc(doc(db,collectionName,chatId));
+      if(snap.exists()){
+        const d=snap.data(),uids=d.participantUids||[],names=d.participantNames||[];
+        openAdminGroupChat(chatId,uids.map((uid,index)=>({uid,name:names[index]||"فريق"})));
+      }
+    }else if(collectionName==="challenges"){
+      const snap=await getDoc(doc(db,"challenges",chatId));
+      if(snap.exists()){
+        const d=snap.data();
+        openAdminChallengeChat(chatId,d.teamName||"تحدي",[d.teamUid,d.acceptedByUid].filter(Boolean));
+      }
+    }
+  }catch(error){console.warn("Could not open incoming-call conversation from notification:",error);}
+}
 onAuthStateChanged(auth,async user=>{
   if(!user){location.href="index.html";return;}
   if(user.uid!==OWNER_UID||user.email?.toLowerCase()!==OWNER_EMAIL){
@@ -1128,6 +1152,7 @@ onAuthStateChanged(auth,async user=>{
   await prepareAdminPushNotifications();
   await refreshAdminPushButton();
   await loadAll();
+  await openIncomingCallFromNotification();
   const params=new URLSearchParams(location.search);
   if(params.get("bookingResult")==="1"||params.get("panel")==="results")activateAdminPanel("results");
 });
