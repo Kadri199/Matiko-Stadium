@@ -410,6 +410,7 @@ function challengeCard(item, own=false) {
         watchTeamNotifications();
     watchTeamDirectory();
     await Promise.all([loadChallenges(),loadTeamMatches()]);
+    await openIncomingCallFromNotification();
       }catch(e){btn.disabled=false;showMessage("pageMessage","تعذر قبول التحدي: "+e.message,true);}
     });
     actions.append(btn);
@@ -554,6 +555,30 @@ $("challengeForm").addEventListener("submit",async e=>{
 });
 $("refreshBtn").addEventListener("click",loadChallenges);
 $("logoutBtn").addEventListener("click",async()=>{await signOut(auth);location.href="index.html";});
+async function openIncomingCallFromNotification(){
+  const params=new URLSearchParams(location.search);
+  if(!params.get("incomingCall"))return;
+  const collectionName=params.get("chatCollection"),chatId=params.get("chatId");
+  if(!chatId)return;
+  try{
+    if(collectionName==="teamConversations"){
+      const snap=await getDoc(doc(db,"teamConversations",chatId));
+      if(!snap.exists())return;
+      const data=snap.data(),uids=data.participantUids||[];
+      const otherUid=uids.find(uid=>uid!==currentUser.uid);
+      const otherName=(data.participantNames||[])[uids.indexOf(otherUid)]||"الفريق الآخر";
+      if(otherUid)await openTeamDirectChat(otherUid,otherName);
+    }else if(collectionName==="adminGroupConversations"){
+      const snap=await getDoc(doc(db,collectionName,chatId));
+      if(snap.exists()){const d=snap.data();openTeamAdminGroupChat(chatId,d.participantNames||[],d.participantUids||[]);}
+    }else if(collectionName==="challenges"){
+      const snap=await getDoc(doc(db,"challenges",chatId));
+      if(snap.exists()){const d=snap.data();openChallengeChat(chatId,d.teamName||"تحدي",d.teamName||"فريق", [d.teamUid,d.acceptedByUid].filter(Boolean));}
+    }else if(collectionName==="adminConversations"&&chatId===currentUser.uid){
+      watchTeamAdminMessages();
+    }
+  }catch(error){console.warn("Could not open incoming-call conversation from notification:",error);}
+}
 onAuthStateChanged(auth,async user=>{
   if(!user){location.href="index.html";return;}
   if(user.uid===OWNER_UID&&user.email?.toLowerCase()===OWNER_EMAIL){location.href="admin.html";return;}
