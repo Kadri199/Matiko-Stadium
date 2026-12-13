@@ -43,17 +43,27 @@ service cloud.firestore {
 
     // Public directory exposes team names only, never emails or account details.
     match /teamDirectory/{teamId} {
+      function validPublicTeamProfile() {
+        return request.resource.data.keys().hasOnly(["fullName","updatedAt","coverPhoto","crest","lineup"])
+          && request.resource.data.fullName is string && request.resource.data.fullName.size() > 1
+          && request.resource.data.updatedAt is timestamp
+          && (!("coverPhoto" in request.resource.data) || (request.resource.data.coverPhoto is string && request.resource.data.coverPhoto.size() <= 390000))
+          && (!("crest" in request.resource.data) || (request.resource.data.crest is string && request.resource.data.crest.size() <= 180000))
+          && (!("lineup" in request.resource.data) || (
+            request.resource.data.lineup is map
+            && request.resource.data.lineup.keys().hasOnly(["striker","rightWing","leftWing","midfielder","defenderOne","defenderTwo","goalkeeper"])
+            && request.resource.data.lineup.get("striker","") is string && request.resource.data.lineup.get("striker","").size() <= 40
+            && request.resource.data.lineup.get("rightWing","") is string && request.resource.data.lineup.get("rightWing","").size() <= 40
+            && request.resource.data.lineup.get("leftWing","") is string && request.resource.data.lineup.get("leftWing","").size() <= 40
+            && request.resource.data.lineup.get("midfielder","") is string && request.resource.data.lineup.get("midfielder","").size() <= 40
+            && request.resource.data.lineup.get("defenderOne","") is string && request.resource.data.lineup.get("defenderOne","").size() <= 40
+            && request.resource.data.lineup.get("defenderTwo","") is string && request.resource.data.lineup.get("defenderTwo","").size() <= 40
+            && request.resource.data.lineup.get("goalkeeper","") is string && request.resource.data.lineup.get("goalkeeper","").size() <= 40
+          ));
+      }
       allow read: if true;
-      allow create: if isOwner() || (signedIn()
-        && request.auth.uid == teamId
-        && request.resource.data.keys().hasOnly(["fullName","updatedAt"])
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() > 1);
-      allow update: if isOwner() || (signedIn()
-        && request.auth.uid == teamId
-        && request.resource.data.keys().hasOnly(["fullName","updatedAt"])
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() > 1);
+      allow create: if isOwner() || (signedIn() && request.auth.uid == teamId && validPublicTeamProfile());
+      allow update: if isOwner() || (signedIn() && request.auth.uid == teamId && validPublicTeamProfile());
       allow delete: if isOwner();
     }
 
