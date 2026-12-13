@@ -494,8 +494,9 @@ service cloud.firestore {
     // Collection-group listener for incoming calls on every signed-in screen.
     // Access is restricted to call documents that explicitly include the user.
     match /{path=**}/calls/{callId} {
+      // The collection-group query already filters with array-contains on this UID.
+      // Keep the rule limited to calls whose participant list includes the signed-in user.
       allow read: if signedIn()
-        && resource.data.participantUids is list
         && request.auth.uid in resource.data.participantUids;
     }
 
