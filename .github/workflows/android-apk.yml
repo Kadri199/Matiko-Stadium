@@ -141,6 +141,13 @@ jobs:
               @Override public void onMessageReceived(RemoteMessage message) {
                   Map<String, String> data = message.getData();
                   if (!"incoming_call".equals(data.get("type")) || data.get("callId") == null) return;
+                  // If Matiko is already visible, the in-app global WebRTC listener
+                  // handles the call popup. Do not create a duplicate system notification.
+                  if (MainActivity.isAppVisible) {
+                      getSystemService(NotificationManager.class).cancel(RING_NOTIFICATION_ID);
+                      stopService(new Intent(this, MatikoCallRingtoneService.class));
+                      return;
+                  }
                   createChannel();
                   Intent ring = new Intent(this, MatikoCallRingtoneService.class);
                   ring.setAction("START_RINGTONE");
@@ -312,6 +319,18 @@ jobs:
           if "handleMatikoCallIntent" not in source:
               source = source.replace("import com.getcapacitor.BridgeActivity;", "import com.getcapacitor.BridgeActivity;\nimport android.content.Intent;\nimport android.net.Uri;\nimport android.os.Bundle;")
               methods = '''
+              public static volatile boolean isAppVisible = false;
+
+              @Override protected void onResume() {
+                  super.onResume();
+                  isAppVisible = true;
+                  getSystemService(android.app.NotificationManager.class).cancel(7319);
+                  stopService(new Intent(this, MatikoCallRingtoneService.class));
+              }
+              @Override protected void onPause() {
+                  isAppVisible = false;
+                  super.onPause();
+              }
               @Override public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   handleMatikoCallIntent(getIntent());
