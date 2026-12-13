@@ -503,9 +503,17 @@ onAuthStateChanged(auth,async user=>{
     const snap=await getDoc(doc(db,"users",user.uid));
     if(!snap.exists()||snap.data().role!=="team"){await signOut(auth);location.href="index.html";return;}
     profile=snap.data();ready=true;
-    await setDoc(doc(db,"teamDirectory",user.uid),{fullName:profile.fullName||"فريق",updatedAt:serverTimestamp()},{merge:true});
-    watchTeamNotifications();
+    $("teamName").textContent=profile.fullName||"فريقي";
+    $("teamEmail").textContent=user.email||"";
+    // Directory publishing must never block the rest of the team dashboard.
     watchTeamDirectory();
+    try{
+      await setDoc(doc(db,"teamDirectory",user.uid),{fullName:profile.fullName||"فريق",updatedAt:serverTimestamp()},{merge:true});
+    }catch(directoryError){
+      console.error("Team directory publishing failed:",directoryError);
+      showMessage("pageMessage","تم الدخول، لكن تعذر تحديث ظهور فريقك في قائمة المراسلة. يجب نشر قواعد Firestore الجديدة.",true);
+    }
+    watchTeamNotifications();
     watchTeamAdminMessages();
     watchTeamAdminGroups();
     await prepareTeamPushNotifications();
