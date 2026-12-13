@@ -603,23 +603,18 @@ function openAdminChallengeChat(challengeId, challengeTitle, participantUids=[])
   form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const challengeSnap=await getDoc(doc(db,"challenges",challengeId));const challenge=challengeSnap.exists()?challengeSnap.data():{};const sentMessage=await addDoc(collection(db,"challenges",challengeId,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("challenge",challengeId,OWNER_UID,"إدارة الملعب",[challenge.teamUid,challenge.acceptedByUid],value,sentMessage.id);input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
 }
 async function createFirstChatPushNotifications(chatType,chatId,senderUid,senderName,recipients,preview,messageId){
-  const uniqueRecipients=[...new Set(recipients)].filter(uid=>uid&&uid!==senderUid);
-  await Promise.all(uniqueRecipients.map(uid=>addDoc(collection(db,"notifications"),{
-    userUid:uid,
-    title:"رسالة جديدة من "+(senderName||"مشارك"),
-    body:String(preview||"لديك رسالة جديدة").slice(0,140),
-    type:"chat_message",
-    bookingId:"",
-    chatType,
-    chatId:String(chatId),
-    senderUid,
-    read:false,
-    createdAt:serverTimestamp()
-  })));
+  // The message is already saved. Let the trusted server create notification records
+  // and deliver FCM; never write chat_message notification documents from the client.
   const chatCollection=({teamDirect:"teamConversations",adminDirect:"adminConversations",adminGroup:"adminGroupConversations",challenge:"challenges"})[chatType];
-  if(chatCollection&&messageId){
-    try{await triggerMatikoNotification("chat_message",{chatCollection,chatId:String(chatId),messageId:String(messageId)});}
-    catch(error){console.warn("Chat message push could not be queued:",error);}
+  if(!chatCollection||!messageId)return;
+  try{
+    await triggerMatikoNotification("chat_message",{
+      chatCollection,
+      chatId:String(chatId),
+      messageId:String(messageId)
+    });
+  }catch(error){
+    console.warn("Message sent successfully; push notification could not be queued:",error);
   }
 }
 
