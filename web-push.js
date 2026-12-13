@@ -26,8 +26,18 @@ export async function registerMatikoWebPush(user, { requestPermission = false } 
   if (!foregroundListenerReady) {
     onMessage(messaging, payload => {
       window.dispatchEvent(new CustomEvent("matiko:push", { detail: payload }));
-      if (document.visibilityState === "visible" && payload.notification?.title) {
-        console.info("Matiko foreground notification:", payload.notification.title);
+      if (Notification.permission === "granted" && payload.notification?.title) {
+        const notification = new Notification(payload.notification.title, {
+          body: payload.notification.body || "لديك إشعار جديد",
+          icon: "./favicon.png",
+          tag: payload.data?.callId ? "matiko-call-" + payload.data.callId : "matiko-foreground"
+        });
+        notification.onclick = () => {
+          const target = payload.data?.url || "./team.html";
+          window.focus();
+          location.href = target;
+          notification.close();
+        };
       }
     });
     foregroundListenerReady = true;
