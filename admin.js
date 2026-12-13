@@ -602,7 +602,7 @@ function openAdminChallengeChat(challengeId, challengeTitle, participantUids=[])
   },error=>{messages.innerHTML="";const msg=document.createElement("p");msg.textContent="تعذر تحميل المحادثة: "+error.message;messages.append(msg);});
   form.addEventListener("submit",async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;send.disabled=true;try{const challengeSnap=await getDoc(doc(db,"challenges",challengeId));const challenge=challengeSnap.exists()?challengeSnap.data():{};await addDoc(collection(db,"challenges",challengeId,"messages"),{senderUid:OWNER_UID,senderName:"إدارة الملعب",text:value,createdAt:serverTimestamp()});await createFirstChatPushNotifications("challenge",challengeId,OWNER_UID,"إدارة الملعب",[challenge.teamUid,challenge.acceptedByUid],value);input.value="";}catch(error){alert("تعذر إرسال الرسالة: "+error.message);}finally{send.disabled=false;input.focus();}});
 }
-async function createFirstChatPushNotifications(chatType,chatId,senderUid,senderName,recipients,preview){
+async function createFirstChatPushNotifications(chatType,chatId,senderUid,senderName,recipients,preview,messageId){
   const uniqueRecipients=[...new Set(recipients)].filter(uid=>uid&&uid!==senderUid);
   await Promise.all(uniqueRecipients.map(uid=>addDoc(collection(db,"notifications"),{
     userUid:uid,
@@ -615,6 +615,8 @@ async function createFirstChatPushNotifications(chatType,chatId,senderUid,sender
     senderUid,
     read:false,
     createdAt:serverTimestamp()
+  const chatCollection=({teamDirect:"teamConversations",adminDirect:"adminConversations",adminGroup:"adminGroupConversations",challenge:"challenges"})[chatType];
+  if(chatCollection&&messageId){try{await triggerMatikoNotification("chat_message",{chatCollection,chatId:String(chatId),messageId:String(messageId)});}catch(error){console.warn("Chat message push could not be queued:",error);}}
   })));
 }
 
