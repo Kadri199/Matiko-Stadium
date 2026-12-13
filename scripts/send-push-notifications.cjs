@@ -383,11 +383,17 @@ async function buildEventNotification(eventType, data) {
     const callSnapshot = await db.collection(chatCollection).doc(chatId).collection("calls").doc(callId).get();
     if (!callSnapshot.exists) throw new Error("Incoming call record was not found.");
     const call = callSnapshot.data();
-    if (call.callerUid !== actorUid || call.status !== "ringing" || !call.offer) {
-      throw new Error("Call is not a valid active invitation from this account.");
+    if (call.callerUid !== actorUid) {
+      throw new Error("Call caller does not match the signed-in account.");
     }
     const participants = [...new Set(Array.isArray(call.participantUids) ? call.participantUids : [])];
     if (!participants.includes(actorUid)) throw new Error("Caller is not a participant in this conversation.");
+    // The recipient may answer immediately while the push workflow is starting.
+    // A call that is no longer ringing is stale, not a failed notification job.
+    if (call.status !== "ringing") {
+      return { skip: true, skipReason: "Call is no longer ringing (" + String(call.status || "unknown") + ")." };
+    }
+    if (!call.offer) throw new Error("Call offer is missing.");
     const recipients = participants.filter(uid => uid && uid !== actorUid);
     if (!recipients.length) throw new Error("Call has no other recipients.");
     return {
@@ -435,6 +441,17 @@ async function sendEventPush(eventType, data) {
 
   try {
     const event = await buildEventNotification(eventType, data);
+    if (event.skip) {
+      await eventRef.set({
+        status: "completed",
+        skipped: true,
+        skipReason: String(event.skipReason || "Event is no longer actionable."),
+        completedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+      console.log("Stale notification event skipped:", eventId, event.skipReason || "");
+      return;
+    }
     const recipients = [...new Set(event.recipients)].filter(uid => typeof uid === "string" && uid);
     let successfulDeliveries = 0;
     let notificationRecords = 0;
