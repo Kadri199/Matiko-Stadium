@@ -493,21 +493,58 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 // while a particular conversation window is open. Each call still uses the
 // existing per-conversation WebRTC acceptance and media setup.
 export function attachGlobalIncomingCallListener({ user = auth.currentUser, currentName = "مشارك" } = {}) {
-  if (!user?.uid) return () => {};
+  if (!user?.uid) {
+    console.warn("Global incoming-call listener was not started: no signed-in user.");
+    return () => {};
+  }
+
   const conversationDisposers = new Map();
+  let stopped = false;
+
+  function showListenerError(error) {
+    console.error("Global incoming-call listener failed:", error);
+    let notice = document.getElementById("matiko-global-call-error");
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = "matiko-global-call-error";
+      notice.dir = "rtl";
+      notice.style.cssText = "position:fixed;bottom:14px;left:14px;z-index:30000;max-width:min(420px,calc(100vw - 28px));padding:10px 13px;border-radius:10px;background:#7f1d1d;color:#fff;font:700 12px Cairo,sans-serif;box-shadow:0 8px 24px #0003";
+      document.body.append(notice);
+    }
+    notice.textContent = "تعذر تفعيل استقبال المكالمات على جميع الصفحات: " + (error?.code || error?.message || "خطأ غير معروف");
+  }
+
   const callsQuery = query(
     collectionGroup(db, "calls"),
     where("participantUids", "array-contains", user.uid)
   );
+
   const stop = onSnapshot(callsQuery, snapshot => {
-    snapshot.docChanges().forEach(change => {
-      const data = change.doc.data();
+    if (stopped) return;
+    // Inspect every matching call on each snapshot. This also handles a call
+    // that was already ringing before this screen finished signing in.
+    snapshot.docs.forEach(callSnapshot => {
+      const data = callSnapshot.data();
       if (data.callerUid === user.uid || data.status !== "ringing" || !data.offer) return;
-      const segments = change.doc.ref.path.split("/");
-      if (segments.length !== 4 || segments[2] !== "calls") return;
-      const basePath = segments.slice(0, 2);
-      const conversationKey = basePath.join("/");
+
+      // Resolve the parent references instead of relying on a hard-coded
+      // slash count; this works for every supported conversation collection.
+      const callsCollection = callSnapshot.ref.parent;
+      const conversationRef = callsCollection?.parent;
+      if (!conversationRef) {
+        console.warn("Incoming call has no conversation parent:", callSnapshot.ref.path);
+        return;
+      }
+
+      const basePath = conversationRef.path.split("/").filter(Boolean);
+      if (basePath.length !== 2) {
+        console.warn("Unsupported incoming-call conversation path:", conversationRef.path);
+        return;
+      }
+
+      const conversationKey = conversationRef.path;
       if (conversationDisposers.has(conversationKey)) return;
+
       const detachedForm = document.createElement("form");
       const dispose = attachChatCalling({
         form: detachedForm,
@@ -517,15 +554,22 @@ export function attachGlobalIncomingCallListener({ user = auth.currentUser, curr
         title: "مكالمة واردة",
         incomingOnly: true
       });
-      if (dispose) conversationDisposers.set(conversationKey, dispose);
+
+      if (typeof dispose === "function") {
+        conversationDisposers.set(conversationKey, dispose);
+        console.info("Global incoming-call watcher attached:", conversationKey);
+      }
     });
-  }, error => console.error("Global incoming-call listener failed:", error));
+  }, showListenerError);
+
   return () => {
+    stopped = true;
     stop();
     conversationDisposers.forEach(dispose => {
       try { dispose(); } catch (error) { console.warn(error); }
     });
     conversationDisposers.clear();
-    ringingCallIds.forEach(stopIncomingRingtone);
+    [...ringingCallIds].forEach(stopIncomingRingtone);
+    document.getElementById("matiko-global-call-error")?.remove();
   };
 }
