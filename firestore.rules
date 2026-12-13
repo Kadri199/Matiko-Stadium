@@ -269,6 +269,51 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /teamConversations/{conversationId}/calls/{callId} {
+      function canUseTeamDirectCalls() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+      }
+      function validTeamDirectCallCreate() {
+        let participants = get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+        return request.resource.data.callerUid == request.auth.uid
+          && request.resource.data.callerName is string
+          && request.resource.data.participantUids == participants
+          && request.resource.data.mediaType in ["audio","video"]
+          && request.resource.data.status == "ringing"
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+      }
+      allow read: if canUseTeamDirectCalls() && request.auth.uid in resource.data.participantUids;
+      allow create: if canUseTeamDirectCalls() && validTeamDirectCallCreate();
+      allow update: if canUseTeamDirectCalls()
+        && request.auth.uid in resource.data.participantUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["offer","answer","status","answeredByUid","answeredByName","endedAt","startedAt"])
+        && request.resource.data.status in ["ringing","connecting","active","ended","rejected"];
+      allow delete: if false;
+      match /callerCandidates/{candidateId} {
+        function canUseTeamCallerCandidates() {
+          let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
+          return canUseTeamDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseTeamCallerCandidates();
+        allow create: if canUseTeamCallerCandidates()
+          && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.callerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+      match /calleeCandidates/{candidateId} {
+        function canUseTeamCalleeCandidates() {
+          let call = get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data;
+          return canUseTeamDirectCalls() && request.auth.uid in call.participantUids;
+        }
+        allow read: if canUseTeamCalleeCandidates();
+        allow create: if canUseTeamCalleeCandidates()
+          && get(/databases/$(database)/documents/teamConversations/$(conversationId)/calls/$(callId)).data.answeredByUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
     // WebRTC call signalling: access follows the existing chat participants.
     match /challenges/{challengeId}/calls/{callId} {
       function canUseChallengeCalls() {
