@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
 import { registerMatikoWebPush } from "./web-push.js";
-import { attachChatCalling, attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=popup-ringtone-20261213";
+import { attachChatCalling, attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=global-popup-fix-20261213b";
 import { mirrorPublicRow, mirrorPublicRows, deletePublicRow } from "./supabase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
