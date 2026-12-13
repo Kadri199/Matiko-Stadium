@@ -321,13 +321,13 @@ jobs:
               methods = '''
               public static volatile boolean isAppVisible = false;
 
-              @Override protected void onResume() {
+              @Override public void onResume() {
                   super.onResume();
                   isAppVisible = true;
                   getSystemService(android.app.NotificationManager.class).cancel(7319);
                   stopService(new Intent(this, MatikoCallRingtoneService.class));
               }
-              @Override protected void onPause() {
+              @Override public void onPause() {
                   isAppVisible = false;
                   super.onPause();
               }
