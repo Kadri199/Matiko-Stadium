@@ -746,8 +746,8 @@ function renderAdminChallenges(snapshot){
     const d=item.data();
     const card=document.createElement("article");card.className="record";
     const content=document.createElement("div");
-    const title=document.createElement("h3");title.textContent=(d.teamName||"فريق")+" × "+(d.acceptedByName||"بانتظار فريق منافس");
-    const status=document.createElement("strong");status.textContent=d.status==="accepted"?"تم قبول التحدي":"تحدٍ مفتوح";
+    const title=document.createElement("h3");title.textContent=(d.teamName||"فريق")+" × "+(d.acceptedByName||"بانتظار اختيار الفريق المنافس");
+    const status=document.createElement("strong");status.textContent=d.status==="accepted"?"تم الاتفاق النهائي":"تحدٍ مفتوح • "+Object.keys(d.acceptedTeams||{}).length+" فرق مهتمة";
     status.style.cssText="display:inline-block;margin:6px 0;padding:4px 10px;border-radius:999px;background:"+(d.status==="accepted"?"#dcfce7":"#fef3c7")+";color:"+(d.status==="accepted"?"#166534":"#92400e")+";font-size:12px";
     const detail=document.createElement("p");detail.textContent="اليوم: "+(d.day||"—")+" | الساعة: "+(d.time||"—");
     content.append(title,status,detail);
