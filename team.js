@@ -227,6 +227,22 @@ function openTeamAdminGroupChat(id,names,participantUids=[]){
 }
 
 
+// Dashboard shortcut buttons expand and collapse their matching sections.
+document.querySelectorAll("[data-collapse-target]").forEach(control=>{
+  const target=document.getElementById(control.dataset.collapseTarget);
+  if(!target)return;
+  const toggle=()=>{
+    const opening=target.classList.contains("is-collapsed");
+    target.classList.toggle("is-collapsed",!opening);
+    control.setAttribute("aria-expanded",String(opening));
+    const hint=control.querySelector("small");
+    if(hint)hint.textContent=opening?"اضغط مرة أخرى لإخفاء القسم":"اضغط لفتح القسم";
+    target.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+  control.addEventListener("click",e=>{e.preventDefault();toggle();});
+  control.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle();}});
+});
+
 const teamDirectUnsubs = new Map();
 async function watchTeamDirectory(){
   const list=$("teamDirectoryList"), chats=$("teamDirectChats");
@@ -236,13 +252,26 @@ async function watchTeamDirectory(){
     const teams=directory.docs.filter(x=>x.id!==currentUser.uid).sort((a,b)=>String(a.data().fullName||"").localeCompare(String(b.data().fullName||""),"ar"));
     list.innerHTML="";
     if(!teams.length){list.innerHTML='<div class="empty">لا توجد فرق أخرى مسجلة حالياً.</div>';return;}
-    teams.forEach(item=>{
-      const d=item.data(),card=document.createElement("article");card.className="team-directory-card";
-      const name=document.createElement("strong");name.textContent=d.fullName||"فريق";
-      const btn=document.createElement("button");btn.type="button";btn.className="btn btn-primary";btn.textContent="💬 مراسلة";
-      btn.onclick=()=>openTeamDirectChat(item.id,d.fullName||"فريق");
-      card.append(name,btn);list.append(card);
-    });
+    const search=$("teamDirectorySearch"),count=$("teamDirectoryCount");
+    const renderTeams=()=>{
+      const term=(search?.value||"").trim().toLocaleLowerCase("ar");
+      const visible=teams.filter(item=>String(item.data().fullName||"فريق").toLocaleLowerCase("ar").includes(term));
+      list.innerHTML="";
+      if(count)count.textContent=visible.length+" فريق";
+      if(!visible.length){list.innerHTML='<div class="empty">لا توجد نتائج مطابقة لبحثك.</div>';return;}
+      visible.forEach(item=>{
+        const d=item.data(),teamName=d.fullName||"فريق",card=document.createElement("article");card.className="team-directory-card";
+        const avatar=document.createElement("span");avatar.className="team-directory-avatar";avatar.textContent=Array.from(teamName.trim())[0]||"⚽";
+        const info=document.createElement("div");info.className="team-directory-info";
+        const name=document.createElement("strong");name.textContent=teamName;
+        const status=document.createElement("small");status.textContent="فريق مسجل في الملعب";
+        info.append(name,status);
+        const btn=document.createElement("button");btn.type="button";btn.className="btn btn-primary";btn.textContent="💬 مراسلة";btn.onclick=()=>openTeamDirectChat(item.id,teamName);
+        card.append(avatar,info,btn);list.append(card);
+      });
+    };
+    if(search&&!search.dataset.bound){search.dataset.bound="1";search.addEventListener("input",renderTeams);}
+    renderTeams();
     const existing=await getDocs(query(collection(db,"teamConversations"),where("participantUids","array-contains",currentUser.uid)));
     chats.innerHTML="";
     existing.docs.filter(x=>!(x.data().hiddenFor||[]).includes(currentUser.uid)).forEach(item=>{
