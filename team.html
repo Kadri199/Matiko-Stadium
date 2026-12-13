@@ -39,7 +39,13 @@
     <article><span>تحديات قبلتها</span><b id="acceptedCount">0</b></article>
   </section>
   <section class="profile-shortcuts" aria-label="التنقل السريع">
-    <section class="shortcut-accordion"><button type="button" class="profile-shortcut challenge-shortcut" data-collapse-target="openChallengesPanel" aria-expanded="false"><span class="shortcut-icon">🏆</span><span><strong>التحديات</strong><small>استكشف التحديات وتابع تحديات فريقك</small></span><b>←</b></button><div class="shortcut-accordion-content is-collapsed" id="openChallengesPanel"><section class="panel">
+    <button type="button" class="profile-shortcut challenge-shortcut" data-collapse-target="openChallengesPanel" aria-expanded="false"><span class="shortcut-icon">🏆</span><span><strong>التحديات</strong><small>استكشف التحديات وتابع تحديات فريقك</small></span><b>←</b></button>
+    <button type="button" class="profile-shortcut team-message-shortcut" data-collapse-target="teamDirectoryPanel" aria-expanded="false"><span class="shortcut-icon">💬</span><span><strong>رسائل الفرق</strong><small>ابدأ محادثة مع أي فريق مسجل</small></span><b>←</b></button>
+    <button type="button" class="profile-shortcut admin-message-shortcut" data-collapse-target="teamAdminChatPanel" aria-expanded="false"><span class="shortcut-icon">🛡️</span><span><strong>رسائل الإدارة</strong><small>تواصل مع إدارة الملعب مباشرة</small></span><b>←</b></button>
+    <button type="button" class="profile-shortcut notification-shortcut" data-collapse-target="teamNotificationsPanel" aria-expanded="false"><span class="shortcut-icon">🔔</span><span><strong>الإشعارات</strong><small>آخر التنبيهات والتحديثات</small></span><b>←</b></button>
+  </section>
+  <div class="shortcut-accordion-panels">
+    <div class="shortcut-accordion-content is-collapsed"><section class="panel">
     <div class="section-title"><div><span class="eyebrow dark">ابدأ المنافسة</span><h2>نشر تحدي جديد</h2><p>اختر اليوم والساعة، وسيظهر التحدي للفرق الأخرى.</p></div></div>
     <form id="challengeForm" class="challenge-form">
       <label>اليوم<select id="challengeDay" required><option value="">اختر اليوم</option><option>السبت</option><option>الأحد</option><option>الإثنين</option><option>الثلاثاء</option><option>الأربعاء</option><option>الخميس</option><option>الجمعة</option></select></label>
@@ -48,20 +54,20 @@
       <button class="btn btn-primary" id="publishBtn" type="submit">＋ نشر تحدي</button>
       <p id="challengeMessage" class="form-message wide"></p>
     </form>
-  </section><section class="panel is-collapsed" id="openChallengesPanel">
+  </section><section class="panel">
     <div class="section-title"><div><span class="eyebrow dark">واجه فريقاً جديداً</span><h2>التحديات المفتوحة</h2><p>يمكنك قبول تحدٍ واحد من فريق آخر.</p></div><button class="btn btn-outline" id="refreshBtn">تحديث</button></div>
     <div id="openChallenges" class="cards"><div class="empty">جارٍ تحميل التحديات...</div></div>
   </section><section class="panel">
     <div class="section-title"><div><span class="eyebrow dark">نشاط فريقك</span><h2>تحدياتي وقبولاتي</h2></div></div>
     <div id="myChallenges" class="cards"><div class="empty">جارٍ التحميل...</div></div>
-  </section></div></section>
-    <section class="shortcut-accordion"><button type="button" class="profile-shortcut team-message-shortcut" data-collapse-target="teamDirectoryPanel" aria-expanded="false"><span class="shortcut-icon">💬</span><span><strong>رسائل الفرق</strong><small>ابدأ محادثة مع أي فريق مسجل</small></span><b>←</b></button><div class="shortcut-accordion-content is-collapsed" id="teamDirectoryPanel"><section class="panel team-directory-panel" id="teamDirectoryPanel">
+  </section></div>
+    <div class="shortcut-accordion-content is-collapsed"><section class="panel team-directory-panel">
     <div class="section-title"><div><span class="eyebrow dark">الرسائل · القناة الثانية</span><h2>رسائل الفرق</h2><p>اختر أي فريق من القائمة وابدأ محادثة مباشرة، دون الحاجة إلى قبول تحدٍ.</p></div></div>
     <div class="team-directory-toolbar"><label class="team-directory-search-wrap"><span>⌕</span><input id="teamDirectorySearch" type="search" placeholder="ابحث عن فريق..." autocomplete="off"></label><span id="teamDirectoryCount" class="team-directory-count">0 فريق</span></div>
     <div id="teamDirectoryList" class="team-directory-list"><div class="empty">جارٍ تحميل قائمة الفرق...</div></div>
     <div id="teamDirectChats" class="team-direct-chats"></div>
-  </section></div></section>
-    <section class="shortcut-accordion"><button type="button" class="profile-shortcut admin-message-shortcut" data-collapse-target="teamAdminChatPanel" aria-expanded="false"><span class="shortcut-icon">🛡️</span><span><strong>رسائل الإدارة</strong><small>تواصل مع إدارة الملعب مباشرة</small></span><b>←</b></button><div class="shortcut-accordion-content is-collapsed" id="teamAdminChatPanel"><section class="panel team-admin-chat-panel" id="teamAdminChatPanel">
+  </section></div>
+    <div class="shortcut-accordion-content is-collapsed"><section class="panel team-admin-chat-panel">
     <div class="section-title"><div><span class="eyebrow dark">الرسائل · القناة الأولى</span><h2>رسائل إدارة الملعب</h2><p>أرسل استفسارك أو رسالتك إلى إدارة الملعب، وستظهر إجابة الإدارة هنا.</p></div></div>
     <div id="teamAdminMessages" class="team-admin-messages"><div class="empty">جارٍ تحميل رسائل الإدارة...</div></div>
     <div id="teamAdminGroups" class="team-admin-messages"><div class="empty">جارٍ تحميل المجموعات...</div></div>
@@ -70,13 +76,13 @@
       <button class="btn btn-primary" id="teamAdminMessageSend" type="submit">إرسال الرسالة</button>
       <p id="teamAdminMessageStatus" class="form-message"></p>
     </form>
-  </section></div></section>
-    <section class="shortcut-accordion"><button type="button" class="profile-shortcut notification-shortcut" data-collapse-target="teamNotificationsPanel" aria-expanded="false"><span class="shortcut-icon">🔔</span><span><strong>الإشعارات</strong><small>آخر التنبيهات والتحديثات</small></span><b>←</b></button><div class="shortcut-accordion-content is-collapsed" id="teamNotificationsPanel"><section class="panel notifications-panel" id="teamNotificationsPanel">
+  </section></div>
+    <div class="shortcut-accordion-content is-collapsed"><section class="panel notifications-panel">
     <div class="section-title"><div><span class="eyebrow dark">تنبيهات حسابك</span><h2>الإشعارات <span id="notificationCount" class="notification-count hidden">0</span></h2><p>ستصلك هنا موافقات الحجوزات والتحديثات الخاصة بفريقك.</p></div></div>
     <div class="push-activation"><button type="button" id="activateTeamNotifications" class="btn btn-primary">🔔 تفعيل الإشعارات</button><p id="pushActivationMessage" class="form-message" role="status"></p></div>
     <div id="teamNotifications" class="team-notifications"><div class="empty">جارٍ تحميل الإشعارات...</div></div>
-  </section></div></section>
-  </section>
+  </section></div>
+  </div>
   
   
   
@@ -87,6 +93,6 @@
   <p class="footnote">بعد قبول التحدي، يمكن للفريقين التواصل في محادثة خاصة يطّلع عليها أيضاً مدير الملعب.</p>
   <button class="back home-back-btn" id="homeBtnBottom" type="button">← العودة إلى الموقع الرئيسي</button>
 </main>
-<script type="module" src="team.js?v=team-true-accordion-20261213"></script>
+<script type="module" src="team.js?v=team-fullwidth-accordion-20261213"></script>
 </body>
 </html>
