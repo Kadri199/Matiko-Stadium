@@ -8,6 +8,8 @@ on:
       - 'app-icon.jpg'
       - 'team.js'
       - 'admin.js'
+      - 'web-push.js'
+      - 'firebase-messaging-sw.js'
       - 'webrtc-calls.js'
       - 'firestore.rules'
       - '.github/workflows/android-apk.yml'
@@ -27,6 +29,7 @@ jobs:
           node --check --input-type=module < webrtc-calls.js
           node --check --input-type=module < team.js
           node --check --input-type=module < admin.js
+          node --check --input-type=module < web-push.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
