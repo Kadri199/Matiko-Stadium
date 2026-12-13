@@ -49,6 +49,21 @@ jobs:
           printf '<!doctype html><html><head><meta charset="utf-8"></head><body>Matiko Stadium</body></html>' > www/index.html
           npx cap add android
           npx cap sync android
+          # The custom native incoming-call service uses FirebaseMessagingService directly.
+          # Keep the Firebase Messaging SDK on the app compile classpath.
+          python - <<'PY'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text(encoding="utf-8")
+          dependency = "    implementation 'com.google.firebase:firebase-messaging:24.1.2'"
+          if "com.google.firebase:firebase-messaging" not in source:
+              marker = "dependencies {"
+              if marker not in source:
+                  raise SystemExit("Could not find Android app dependencies block.")
+              source = source.replace(marker, marker + "\\n" + dependency, 1)
+              gradle.write_text(source, encoding="utf-8")
+          print("Firebase Messaging SDK dependency configured.")
+          PY
           python - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
