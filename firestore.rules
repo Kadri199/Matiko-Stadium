@@ -227,6 +227,48 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Direct team-to-team conversations. Each participant may hide a conversation only from their own list.
+    match /teamConversations/{conversationId} {
+      function isConversationParticipant() {
+        return signedIn() && request.auth.uid in resource.data.participantUids;
+      }
+      allow create: if signedIn()
+        && request.resource.data.participantUids is list
+        && request.resource.data.participantUids.size() == 2
+        && request.auth.uid in request.resource.data.participantUids
+        && request.resource.data.participantNames is list
+        && request.resource.data.participantNames.size() == 2
+        && request.resource.data.hiddenFor == []
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly(["participantUids","participantNames","hiddenFor","createdAt","updatedAt"]);
+      allow read: if isConversationParticipant();
+      allow update: if isConversationParticipant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hiddenFor","updatedAt"])
+        && request.resource.data.hiddenFor is list
+        && request.resource.data.hiddenFor.hasOnly(resource.data.participantUids)
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+    match /teamConversations/{conversationId}/messages/{messageId} {
+      function canUseTeamConversation() {
+        return signedIn()
+          && exists(/databases/$(database)/documents/teamConversations/$(conversationId))
+          && request.auth.uid in get(/databases/$(database)/documents/teamConversations/$(conversationId)).data.participantUids;
+      }
+      allow read: if canUseTeamConversation();
+      allow create: if canUseTeamConversation()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly(["senderUid","senderName","text","createdAt"]);
+      allow update, delete: if false;
+    }
+
     // WebRTC call signalling: access follows the existing chat participants.
     match /challenges/{challengeId}/calls/{callId} {
       function canUseChallengeCalls() {
