@@ -473,6 +473,27 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       incomingCards.set(change.doc.id, card);
       globalIncomingCards.add(change.doc.id);
       startIncomingRingtone(change.doc.id);
+
+      // A native Android notification action can reopen the app with a one-shot
+      // callAction parameter. Consume it only for the matching incoming call.
+      const actionParams = new URLSearchParams(location.search);
+      const requestedCallId = actionParams.get("incomingCall");
+      const requestedAction = actionParams.get("callAction");
+      if (requestedCallId === change.doc.id && ["accept", "reject"].includes(requestedAction)) {
+        actionParams.delete("callAction");
+        const nextQuery = actionParams.toString();
+        history.replaceState({}, "", location.pathname + (nextQuery ? "?" + nextQuery : "") + location.hash);
+        if (requestedAction === "accept") {
+          acceptCall(callRef, data, card).catch(error => console.error("Notification accept action failed:", error));
+        } else {
+          updateDoc(callRef, { status: "rejected", rejectedAt: serverTimestamp() }).then(() => {
+            card.remove();
+            incomingCards.delete(change.doc.id);
+            globalIncomingCards.delete(change.doc.id);
+            stopIncomingRingtone(change.doc.id);
+          }).catch(error => console.error("Notification reject action failed:", error));
+        }
+      }
     });
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
 
