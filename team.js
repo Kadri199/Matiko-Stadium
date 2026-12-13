@@ -233,11 +233,22 @@ document.querySelectorAll("[data-collapse-target]").forEach(control=>{
   if(!target)return;
   const toggle=()=>{
     const opening=target.classList.contains("is-collapsed");
+    // Accordion behavior: opening one section closes every other section.
+    if(opening){
+      document.querySelectorAll("[data-collapse-target]").forEach(other=>{
+        const otherTarget=document.getElementById(other.dataset.collapseTarget);
+        if(!otherTarget||other===control)return;
+        otherTarget.classList.add("is-collapsed");
+        other.setAttribute("aria-expanded","false");
+        const otherHint=other.querySelector("small");
+        if(otherHint)otherHint.textContent="اضغط لفتح القسم";
+      });
+    }
     target.classList.toggle("is-collapsed",!opening);
     control.setAttribute("aria-expanded",String(opening));
     const hint=control.querySelector("small");
     if(hint)hint.textContent=opening?"اضغط مرة أخرى لإخفاء القسم":"اضغط لفتح القسم";
-    target.scrollIntoView({behavior:"smooth",block:"start"});
+    if(opening)target.scrollIntoView({behavior:"smooth",block:"start"});
   };
   control.addEventListener("click",e=>{e.preventDefault();toggle();});
   control.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle();}});
