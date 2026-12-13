@@ -173,6 +173,10 @@ function renderHomepageChallenges(snapshot) {
     meta.append(day,time);
     const note = document.createElement("p");
     note.textContent = item.note || "لا توجد ملاحظة.";
+    const interestCount = Object.keys(item.acceptedTeams || {}).length;
+    const interest = document.createElement("small");
+    interest.textContent = "👥 " + interestCount + " فريق مهتم";
+    interest.style.cssText = "display:block;color:#527064;margin:8px 0 12px;font-weight:700";
     const action = document.createElement("button");
     action.className = "btn btn-outline-dark";
     action.textContent = "قبول التحدي";
@@ -180,7 +184,7 @@ function renderHomepageChallenges(snapshot) {
       if (currentUser && !isOwnerAccount(currentUser)) location.href = "team.html";
       else openAuth("login");
     });
-    card.append(top,title,meta,note,action);
+    card.append(top,title,meta,note,interest,action);
     host.append(card);
   });
 }
