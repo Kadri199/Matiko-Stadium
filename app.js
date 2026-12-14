@@ -92,11 +92,13 @@ function buildLineupSide(name,profile,side){
     defenderTwo:"https://commons.wikimedia.org/wiki/Special:FilePath/Sergio_Ramos.jpg?width=120",
     goalkeeper:"https://commons.wikimedia.org/wiki/Special:FilePath/S04_Manuel_Neuner_01.jpg?width=120"
   };
+  // Each half is laid out from its own goal toward the halfway line.
+  // Keep the goalkeeper on the OUTSIDE goal line and the striker nearest the centre.
   const positions=side==="home"
-    ?{goalkeeper:[7,50],defenderOne:[28,34],defenderTwo:[28,66],midfielder:[51,50],rightWing:[72,27],leftWing:[72,73],striker:[91,50]}
-    :{goalkeeper:[93,50],defenderOne:[72,34],defenderTwo:[72,66],midfielder:[49,50],rightWing:[28,27],leftWing:[28,73],striker:[9,50]};
+    ?{goalkeeper:[3,50],defenderOne:[23,34],defenderTwo:[23,66],midfielder:[48,50],rightWing:[70,27],leftWing:[70,73],striker:[97,50]}
+    :{goalkeeper:[97,50],defenderOne:[77,34],defenderTwo:[77,66],midfielder:[52,50],rightWing:[30,27],leftWing:[30,73],striker:[3,50]};
   TEAM_LINEUP_POSITIONS.forEach(([key,label])=>{
-    const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.left=x+"%";player.style.top=y+"%";
+    const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.setProperty("position","absolute","important");player.style.setProperty("left",x+"%","important");player.style.setProperty("top",y+"%","important");
     const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
     const face=document.createElement("img");face.src=realPlayerFaces[key];face.alt=label+" footballer";face.loading="lazy";face.referrerPolicy="no-referrer";
     face.onerror=()=>{avatar.classList.add("lineup-avatar-fallback");avatar.textContent="⚽";};
