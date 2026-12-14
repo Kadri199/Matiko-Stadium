@@ -371,3 +371,9 @@
 .lineup-half-pitch{position:relative!important;overflow:hidden}
 .lineup-player{position:absolute!important;transform:translate(-50%,-50%)!important}
 .lineup-player-goalkeeper{z-index:4}
+
+
+/* One consistent cartoon character for every player position. */
+.lineup-player-avatar{border-radius:50%;overflow:hidden;background:#fff}
+.lineup-player-avatar img{object-fit:cover!important;object-position:center 24%!important;transform:none!important;filter:none!important}
+.lineup-side-home .lineup-player-avatar img,.lineup-side-away .lineup-player-avatar img{transform:none!important}
