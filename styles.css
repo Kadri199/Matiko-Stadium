@@ -530,3 +530,8 @@
  .lineup-player small{font-size:5.5px!important}
  .lineup-field-vs:before{width:30px!important;height:30px!important}
 }
+
+
+/* Lift both team formations toward their team headings without changing pitch geometry. */
+.lineup-player{transform:translate(-50%,calc(-50% - 22px)) scale(.88)!important}
+@media(max-width:600px){.lineup-player{transform:translate(-50%,calc(-50% - 16px)) scale(.88)!important}}
