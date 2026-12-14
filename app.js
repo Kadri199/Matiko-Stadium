@@ -62,27 +62,82 @@ function normalizeMatchKey(day, time){
   return cleanDay+"|"+cleanTime;
 }
 let matchInfoBackdrop = null;
+const TEAM_LINEUP_POSITIONS=[["striker","مهاجم"],["rightWing","جناح أيمن"],["leftWing","جناح أيسر"],["midfielder","وسط ميدان"],["defenderOne","مدافع أول"],["defenderTwo","مدافع ثاني"],["goalkeeper","حارس مرمى"]];
+const publicTeamProfileCache=new Map();
+const normalizePublicTeamName=value=>String(value||"").normalize("NFKC").replace(/[\\u064B-\\u065F\\u0670ـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\\s+/g,"").toLowerCase();
+async function getPublicTeamProfile(uid,name){
+  let resolvedUid=String(uid||"").trim();
+  if(!resolvedUid&&name){
+    const found=registeredTeamProfiles.find(team=>normalizePublicTeamName(team.fullName)===normalizePublicTeamName(name));
+    resolvedUid=found?.uid||"";
+  }
+  if(!resolvedUid||resolvedUid==="admin")return null;
+  if(!publicTeamProfileCache.has(resolvedUid)){
+    publicTeamProfileCache.set(resolvedUid,getDoc(doc(db,"teamDirectory",resolvedUid)).then(snap=>snap.exists()?snap.data():null).catch(error=>{console.warn("Could not load public team lineup:",error);return null;}));
+  }
+  return publicTeamProfileCache.get(resolvedUid);
+}
+function buildLineupSide(name,profile,side){
+  const sideEl=document.createElement("section");sideEl.className="lineup-side lineup-side-"+side;
+  const head=document.createElement("div");head.className="lineup-side-head";
+  if(profile?.crest){const crest=document.createElement("img");crest.src=profile.crest;crest.alt="";crest.className="lineup-side-crest";head.append(crest);}
+  const title=document.createElement("strong");title.textContent=name||"فريق";head.append(title);sideEl.append(head);
+  const pitch=document.createElement("div");pitch.className="lineup-half-pitch";
+  const rows=[["striker"],["rightWing","leftWing"],["midfielder"],["defenderOne","defenderTwo"],["goalkeeper"]];
+  rows.forEach(keys=>{
+    const row=document.createElement("div");row.className="lineup-pitch-row";
+    keys.forEach(key=>{
+      const label=TEAM_LINEUP_POSITIONS.find(item=>item[0]===key)?.[1]||"";
+      const player=document.createElement("div");player.className="lineup-player";
+      const shirt=document.createElement("span");shirt.className="lineup-shirt";shirt.textContent="●";
+      const text=document.createElement("span");text.className="lineup-player-name";text.textContent=String(profile?.lineup?.[key]||"").trim()||"—";
+      const position=document.createElement("small");position.textContent=label;
+      player.append(shirt,text,position);row.append(player);
+    });
+    pitch.append(row);
+  });
+  sideEl.append(pitch);
+  if(!profile?.lineup||!Object.values(profile.lineup).some(value=>String(value||"").trim())){
+    const empty=document.createElement("p");empty.className="lineup-empty";empty.textContent="لم يضف هذا الفريق تشكيلته بعد.";sideEl.append(empty);
+  }
+  return sideEl;
+}
+async function renderBookedMatchLineups(match,host){
+  host.innerHTML='<p class="lineup-loading">جارٍ تحميل تشكيلتي الفريقين...</p>';
+  const [home,away]=await Promise.all([
+    getPublicTeamProfile(match.teamUid,match.teamName||match.team1),
+    getPublicTeamProfile(match.opponentUid,match.opponentName||match.team2)
+  ]);
+  if(!matchInfoBackdrop?.classList.contains("open"))return;
+  host.innerHTML="";
+  const field=document.createElement("div");field.className="lineup-match-field";
+  field.append(buildLineupSide(match.teamName||match.team1||"الفريق الأول",home,"home"));
+  const vs=document.createElement("div");vs.className="lineup-field-vs";vs.textContent="VS";field.append(vs);
+  field.append(buildLineupSide(match.opponentName||match.team2||"الفريق الثاني",away,"away"));
+  host.append(field);
+}
 function showApprovedMatch(match){
   if(!matchInfoBackdrop){
     matchInfoBackdrop=document.createElement("div");
     matchInfoBackdrop.className="modal-backdrop";
     matchInfoBackdrop.id="approvedMatchBackdrop";
-    matchInfoBackdrop.innerHTML='<section class="modal match-info-modal" role="dialog" aria-modal="true" aria-label="تفاصيل المباراة"><button type="button" class="modal-close" aria-label="إغلاق">×</button><div class="match-team match-team-home"></div><div class="match-vs">VS</div><div class="match-team match-team-away"></div><p class="match-info-time"></p><button type="button" class="btn btn-primary admin-add-result hidden">إدراج النتيجة والهدافين</button></section>';
+    matchInfoBackdrop.innerHTML='<section class="modal match-info-modal" role="dialog" aria-modal="true" aria-label="تفاصيل المباراة"><button type="button" class="modal-close" aria-label="إغلاق">×</button><div class="match-team match-team-home"></div><div class="match-vs">VS</div><div class="match-team match-team-away"></div><p class="match-info-time"></p><h3 class="lineup-modal-title">تشكيلة الفريقين</h3><div class="lineup-modal-content"></div><button type="button" class="btn btn-primary admin-add-result hidden">إدراج النتيجة والهدافين</button></section>';
     document.body.appendChild(matchInfoBackdrop);
     matchInfoBackdrop.querySelector(".modal-close").addEventListener("click",()=>matchInfoBackdrop.classList.remove("open"));
     matchInfoBackdrop.addEventListener("click",e=>{if(e.target===matchInfoBackdrop)matchInfoBackdrop.classList.remove("open");});
   }
-  matchInfoBackdrop.querySelector(".match-team-home").textContent=match.teamName||"الفريق الأول";
-  matchInfoBackdrop.querySelector(".match-team-away").textContent=match.opponentName||"الفريق الثاني";
+  matchInfoBackdrop.querySelector(".match-team-home").textContent=match.teamName||match.team1||"الفريق الأول";
+  matchInfoBackdrop.querySelector(".match-team-away").textContent=match.opponentName||match.team2||"الفريق الثاني";
   matchInfoBackdrop.querySelector(".match-info-time").textContent=(match.day||"")+" — "+(match.time||"");
   const adminResultButton=matchInfoBackdrop.querySelector(".admin-add-result");
   adminResultButton.classList.toggle("hidden",!isOwnerAccount(currentUser));
   adminResultButton.onclick=()=>{
     if(!isOwnerAccount(currentUser))return;
-    const params=new URLSearchParams({panel:"results",bookingResult:"1",bookingId:match.id||"",team1:match.teamName||"",team2:match.opponentName||"",day:match.day||"",time:match.time||""});
+    const params=new URLSearchParams({panel:"results",bookingResult:"1",bookingId:match.id||"",team1:match.teamName||match.team1||"",team2:match.opponentName||match.team2||"",day:match.day||"",time:match.time||""});
     location.href="admin.html?"+params.toString();
   };
   matchInfoBackdrop.classList.add("open");
+  renderBookedMatchLineups(match,matchInfoBackdrop.querySelector(".lineup-modal-content"));
 }
 let authMode = "login";
 let currentUser = null;
@@ -538,7 +593,11 @@ function renderHomepageResults() {
       const upcomingNote=document.createElement("div");
       upcomingNote.className="broadcast-upcoming-note";
       upcomingNote.textContent="المباراة مؤكدة — "+(item.time||"");
-      card.append(top,date,time,scoreRow,upcomingNote);
+      const lineupButton=document.createElement("button");
+      lineupButton.type="button";lineupButton.className="broadcast-lineup-button";
+      lineupButton.textContent="⚽ عرض تشكيلتي الفريقين";
+      lineupButton.addEventListener("click",()=>showApprovedMatch(item));
+      card.append(top,date,time,scoreRow,upcomingNote,lineupButton);
     }else{
       card.append(top,date,time,scoreRow,scorerTitle,scorers);
     }
