@@ -83,24 +83,14 @@ function buildLineupSide(name,profile,side){
   if(profile?.crest){const crest=document.createElement("img");crest.src=profile.crest;crest.alt="";crest.className="lineup-side-crest";head.append(crest);}
   const title=document.createElement("strong");title.textContent=name||"فريق";head.append(title);sideEl.append(head);
   const pitch=document.createElement("div");pitch.className="lineup-half-pitch";
-  const realPlayerFaces={
-    striker:"https://commons.wikimedia.org/wiki/Special:FilePath/Cristiano_Ronaldo_2018_(cropped).jpg?width=120",
-    rightWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Mo_Salah.jpg?width=120",
-    leftWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Neymar_PSG.jpg?width=120",
-    midfielder:"https://commons.wikimedia.org/wiki/Special:FilePath/Luka_Modric.jpg?width=120",
-    defenderOne:"https://commons.wikimedia.org/wiki/Special:FilePath/Virgil_van_Dijk_2019.jpg?width=120",
-    defenderTwo:"https://commons.wikimedia.org/wiki/Special:FilePath/Sergio_Ramos.jpg?width=120",
-    goalkeeper:"https://commons.wikimedia.org/wiki/Special:FilePath/S04_Manuel_Neuner_01.jpg?width=120"
-  };
-  // Each half is laid out from its own goal toward the halfway line.
-  // Keep the goalkeeper on the OUTSIDE goal line and the striker nearest the centre.
+  const unifiedPlayerAvatar="https://kadri199.github.io/Matiko-Stadium/player-avatar.svg";
   const positions=side==="home"
     ?{goalkeeper:[3,50],defenderOne:[23,34],defenderTwo:[23,66],midfielder:[48,50],rightWing:[70,27],leftWing:[70,73],striker:[97,50]}
     :{goalkeeper:[97,50],defenderOne:[77,34],defenderTwo:[77,66],midfielder:[52,50],rightWing:[30,27],leftWing:[30,73],striker:[3,50]};
   TEAM_LINEUP_POSITIONS.forEach(([key,label])=>{
     const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.setProperty("position","absolute","important");player.style.setProperty("left",x+"%","important");player.style.setProperty("top",y+"%","important");
     const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
-    const face=document.createElement("img");face.src=realPlayerFaces[key];face.alt=label+" footballer";face.loading="lazy";face.referrerPolicy="no-referrer";
+    const face=document.createElement("img");face.src=unifiedPlayerAvatar;face.alt=label+" footballer";face.loading="lazy";face.referrerPolicy="no-referrer";
     face.onerror=()=>{avatar.classList.add("lineup-avatar-fallback");avatar.textContent="⚽";};
     avatar.append(face);
     const playerName=document.createElement("span");playerName.className="lineup-player-name";playerName.textContent=String(profile?.lineup?.[key]||"").trim()||"—";
