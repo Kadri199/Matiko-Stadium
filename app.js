@@ -95,7 +95,7 @@ function buildLineupSide(name,profile,side){
     avatar.append(face);
     const playerName=document.createElement("span");playerName.className="lineup-player-name";playerName.textContent=String(profile?.lineup?.[key]||"").trim()||"—";
     const position=document.createElement("small");position.textContent=label;
-    player.append(avatar,playerName,position);pitch.append(player);
+    player.append(avatar,playerName);pitch.append(player);
   });
   sideEl.append(pitch);
   if(!profile?.lineup||!Object.values(profile.lineup).some(value=>String(value||"").trim())){
