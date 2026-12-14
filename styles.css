@@ -283,3 +283,24 @@
 .broadcast-crest-random svg{display:block;width:100%;height:100%;overflow:visible}
 
 /* Crest library release marker: 2026-12-02 */
+
+/* Two-team lineups on the booked-match homepage modal */
+.match-info-modal{width:min(920px,100%);max-height:min(92vh,900px);overflow:auto}
+.lineup-modal-title{margin:18px 0 10px;color:var(--forest);font-size:18px;font-weight:900}
+.lineup-loading{text-align:center;padding:22px;color:var(--muted);font-size:13px}
+.lineup-match-field{display:grid;grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);gap:9px;align-items:stretch;margin-top:12px;padding:12px;border-radius:18px;background:linear-gradient(90deg,#0b603e,#14794c 50%,#0b603e);border:4px solid #d7e7dc;position:relative;overflow:hidden}
+.lineup-match-field:before{content:"";position:absolute;inset:8px;border:1px solid #ffffff75;border-radius:10px;pointer-events:none}
+.lineup-side{min-width:0;position:relative;z-index:1}
+.lineup-side-head{min-height:58px;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;text-align:center;font-size:13px;font-weight:900;overflow-wrap:anywhere}
+.lineup-side-crest{width:34px;height:38px;object-fit:contain;background:#fff;border-radius:8px;padding:3px}
+.lineup-half-pitch{min-height:340px;display:flex;flex-direction:column;justify-content:space-around;gap:8px;padding:10px 2px;border-top:1px solid #ffffff55}
+.lineup-pitch-row{display:flex;justify-content:space-evenly;align-items:center;gap:5px}
+.lineup-player{min-width:0;max-width:48%;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;gap:2px}
+.lineup-shirt{width:25px;height:25px;border-radius:8px 8px 5px 5px;background:#f5f8ef;color:#16704d;display:grid;place-items:center;font-size:15px;border:2px solid #fff;box-shadow:0 2px 5px #00351f66}
+.lineup-player-name{font-size:10px;font-weight:900;line-height:1.35;overflow-wrap:anywhere}
+.lineup-player small{font-size:8px;color:#d9f4dc;line-height:1.3}
+.lineup-field-vs{align-self:center;justify-self:center;z-index:2;background:#fff;color:#155a3c;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;font-size:10px;font-weight:1000;box-shadow:0 2px 8px #00351f66}
+.lineup-empty{text-align:center;color:#e7ffe9;font-size:10px;margin:8px 0 0;position:relative;z-index:1}
+.broadcast-lineup-button{display:block;width:calc(100% - 36px);margin:0 18px 18px;padding:11px 14px;border:1px solid #d5f59a66;border-radius:11px;background:#d5f59a;color:#123b2c;font:900 12px Cairo,sans-serif;cursor:pointer}
+.broadcast-lineup-button:hover{background:#b9e96b}
+@media(max-width:600px){.match-info-modal{padding:36px 10px 16px}.lineup-match-field{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:4px;padding:7px;border-width:3px}.lineup-field-vs{width:26px;height:26px;font-size:8px}.lineup-half-pitch{min-height:300px;padding:8px 0}.lineup-side-head{font-size:10px;flex-direction:column;gap:3px;min-height:65px}.lineup-side-crest{width:28px;height:30px}.lineup-player-name{font-size:8px}.lineup-player small{font-size:7px}.lineup-shirt{width:21px;height:21px}}
