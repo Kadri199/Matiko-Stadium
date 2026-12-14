@@ -402,3 +402,46 @@
 .lineup-field-vs{align-self:stretch!important;justify-self:stretch!important;position:relative!important;z-index:2!important;display:grid!important;place-items:center!important;width:auto!important;height:auto!important;border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important}
 .lineup-field-vs:before{content:""!important;position:absolute!important;width:76px!important;height:76px!important;inset:auto!important;border:1.5px solid #f4fff5d9!important;border-radius:50%!important;pointer-events:none!important}
 @media(max-width:600px){.lineup-half-pitch{height:330px!important;min-height:330px!important}.lineup-field-vs:before{width:34px!important;height:34px!important}}
+
+
+/* Compact the booked-match lineup vertically to remove unused modal space. */
+.lineup-modal-content{
+  width:100%!important;
+  max-width:100%!important;
+  margin:8px auto 0!important;
+  padding:0!important;
+}
+.lineup-match-field{
+  width:100%!important;
+  max-width:100%!important;
+  min-height:0!important;
+  height:clamp(230px, 48vw, 310px)!important;
+  margin:0 auto!important;
+  padding:0!important;
+  gap:0!important;
+  box-sizing:border-box!important;
+  align-items:stretch!important;
+}
+.lineup-half-pitch{
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+}
+.lineup-side{
+  min-height:0!important;
+  height:100%!important;
+  gap:4px!important;
+  padding:4px 2px!important;
+}
+.lineup-side-head{
+  margin:0!important;
+  padding:2px 0!important;
+  line-height:1.2!important;
+}
+.lineup-player{
+  transform:translate(-50%,-50%) scale(.88)!important;
+}
+@media(max-width:600px){
+  .lineup-match-field{height:clamp(215px, 62vw, 270px)!important}
+  .lineup-player{transform:translate(-50%,-50%) scale(.78)!important}
+}
