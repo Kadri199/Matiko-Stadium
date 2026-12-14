@@ -82,7 +82,7 @@ function showLineupTeamCrestPreview(src,teamName){
   if(!lineupCrestPreview){
     lineupCrestPreview=document.createElement("div");
     lineupCrestPreview.className="lineup-crest-preview-backdrop";
-    lineupCrestPreview.innerHTML="<div class=\\"lineup-crest-preview-dialog\\" role=\\"dialog\\" aria-modal=\\"true\\"><button type=\\"button\\" class=\\"lineup-crest-preview-close\\" aria-label=\\"إغلاق\\">×</button><img class=\\"lineup-crest-preview-image\\" alt=\\"\\"><p class=\\"lineup-crest-preview-name\\"></p></div>";
+    const dialog=document.createElement("div");dialog.className="lineup-crest-preview-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");const closeButton=document.createElement("button");closeButton.type="button";closeButton.className="lineup-crest-preview-close";closeButton.setAttribute("aria-label","إغلاق");closeButton.textContent="×";const previewImage=document.createElement("img");previewImage.className="lineup-crest-preview-image";previewImage.alt="";const previewName=document.createElement("p");previewName.className="lineup-crest-preview-name";dialog.append(closeButton,previewImage,previewName);lineupCrestPreview.append(dialog);
     document.body.appendChild(lineupCrestPreview);
     lineupCrestPreview.addEventListener("click",event=>{if(event.target===lineupCrestPreview||event.target.closest(".lineup-crest-preview-close"))lineupCrestPreview.classList.remove("open");});
     document.addEventListener("keydown",event=>{if(event.key==="Escape")lineupCrestPreview?.classList.remove("open");});
