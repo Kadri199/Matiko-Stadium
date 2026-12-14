@@ -545,3 +545,8 @@
 /* Center each goal-mouth marking on the same horizontal axis as the VS midfield marker. */
 .lineup-half-pitch:after{transform:none!important}
 @media(max-width:600px){.lineup-half-pitch:after{transform:none!important}}
+
+
+/* Raise the penalty-box rectangle so its vertical centre aligns with the VS midfield axis. */
+.lineup-half-pitch:before{transform:translateY(-21px)!important}
+@media(max-width:600px){.lineup-half-pitch:before{transform:translateY(-19px)!important}}
