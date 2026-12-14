@@ -377,3 +377,13 @@
 .lineup-player-avatar{border-radius:50%;overflow:hidden;background:#fff}
 .lineup-player-avatar img{object-fit:cover!important;object-position:center 24%!important;transform:none!important;filter:none!important}
 .lineup-side-home .lineup-player-avatar img,.lineup-side-away .lineup-player-avatar img{transform:none!important}
+
+
+/* RTL grid correction: keep the home half physically LEFT and away half RIGHT. */
+.lineup-match-field{direction:ltr!important}
+.lineup-side{direction:rtl!important}
+.lineup-side-home .lineup-half-pitch{direction:ltr!important}
+.lineup-side-away .lineup-half-pitch{direction:ltr!important}
+/* Home goalkeeper outside-left, striker toward centre; away mirrored. */
+.lineup-player-goalkeeper{z-index:5!important}
+.lineup-player-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 22%!important;opacity:1!important;visibility:visible!important}
