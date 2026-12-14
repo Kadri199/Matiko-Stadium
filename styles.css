@@ -324,3 +324,7 @@
 .lineup-player-avatar.lineup-avatar-fallback{display:grid;place-items:center;color:#155a3c;font-size:18px;font-weight:900}
 .lineup-player-avatar.lineup-avatar-fallback img{display:none}
 @media(max-width:600px){.lineup-player-avatar{width:28px;height:28px;flex-basis:28px}.lineup-player-avatar img{height:76px}}
+
+/* Face the two lineups inward toward the central VS */
+.lineup-side-home .lineup-player-avatar img{transform:translateX(-50%) scaleX(-1)}
+.lineup-side-away .lineup-player-avatar img{transform:translateX(-50%) scaleX(1)}
