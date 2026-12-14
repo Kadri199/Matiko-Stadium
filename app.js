@@ -89,10 +89,22 @@ function buildLineupSide(name,profile,side){
     keys.forEach(key=>{
       const label=TEAM_LINEUP_POSITIONS.find(item=>item[0]===key)?.[1]||"";
       const player=document.createElement("div");player.className="lineup-player";
-      const shirt=document.createElement("span");shirt.className="lineup-shirt";shirt.textContent="●";
+      const faceSources={
+        striker:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_1.png",
+        rightWing:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_4.png",
+        leftWing:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_2.png",
+        midfielder:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_6.png",
+        defenderOne:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_7.png",
+        defenderTwo:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_5.png",
+        goalkeeper:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_3.png"
+      };
+      const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
+      const face=document.createElement("img");face.src=faceSources[key]||faceSources.striker;face.alt="";face.loading="lazy";face.referrerPolicy="no-referrer";
+      face.onerror=()=>{avatar.classList.add("lineup-avatar-fallback");avatar.textContent="⚽";};
+      avatar.append(face);
       const text=document.createElement("span");text.className="lineup-player-name";text.textContent=String(profile?.lineup?.[key]||"").trim()||"—";
       const position=document.createElement("small");position.textContent=label;
-      player.append(shirt,text,position);row.append(player);
+      player.append(avatar,text,position);row.append(player);
     });
     pitch.append(row);
   });
