@@ -85,8 +85,8 @@ function buildLineupSide(name,profile,side){
   const pitch=document.createElement("div");pitch.className="lineup-half-pitch";
   const unifiedPlayerAvatar="https://kadri199.github.io/Matiko-Stadium/player-avatar.svg";
   const positions=side==="home"
-    ?{goalkeeper:[3,50],defenderOne:[23,34],defenderTwo:[23,66],midfielder:[48,50],rightWing:[70,27],leftWing:[70,73],striker:[97,50]}
-    :{goalkeeper:[97,50],defenderOne:[77,34],defenderTwo:[77,66],midfielder:[52,50],rightWing:[30,27],leftWing:[30,73],striker:[3,50]};
+    ?{goalkeeper:[8,50],defenderOne:[27,34],defenderTwo:[27,66],midfielder:[53,50],rightWing:[72,27],leftWing:[72,73],striker:[90,50]}
+    :{goalkeeper:[92,50],defenderOne:[73,34],defenderTwo:[73,66],midfielder:[47,50],rightWing:[28,27],leftWing:[28,73],striker:[10,50]};
   TEAM_LINEUP_POSITIONS.forEach(([key,label])=>{
     const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.setProperty("position","absolute","important");player.style.setProperty("left",x+"%","important");player.style.setProperty("top",y+"%","important");
     const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
