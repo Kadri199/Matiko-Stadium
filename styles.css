@@ -445,3 +445,18 @@
   .lineup-match-field{height:clamp(215px, 62vw, 270px)!important}
   .lineup-player{transform:translate(-50%,-50%) scale(.78)!important}
 }
+
+
+/* Keep the formation centered and portraits clearly visible inside the pitch. */
+.lineup-half-pitch{position:relative!important;height:100%!important;min-height:0!important;overflow:visible!important}
+.lineup-player{position:absolute!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;left:var(--player-x, auto);transform:translate(-50%,-50%) scale(1)!important;z-index:5!important;width:68px!important;max-width:none!important;gap:3px!important;text-align:center!important}
+.lineup-player-avatar{display:block!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;flex:0 0 42px!important;visibility:visible!important;opacity:1!important}
+.lineup-player-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important}
+.lineup-player-name{display:block!important;max-width:68px!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:10px!important;line-height:1.1!important;color:#fff!important;text-shadow:0 1px 3px #002b18!important}
+.lineup-player small{font-size:8px!important;line-height:1.1!important;color:#fff!important;text-shadow:0 1px 3px #002b18!important}
+@media(max-width:600px){
+ .lineup-player{width:58px!important;gap:2px!important}
+ .lineup-player-avatar{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;flex-basis:36px!important}
+ .lineup-player-name{font-size:9px!important;max-width:58px!important}
+ .lineup-player small{font-size:7px!important}
+}
