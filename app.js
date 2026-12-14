@@ -83,30 +83,27 @@ function buildLineupSide(name,profile,side){
   if(profile?.crest){const crest=document.createElement("img");crest.src=profile.crest;crest.alt="";crest.className="lineup-side-crest";head.append(crest);}
   const title=document.createElement("strong");title.textContent=name||"فريق";head.append(title);sideEl.append(head);
   const pitch=document.createElement("div");pitch.className="lineup-half-pitch";
-  const rows=[["striker"],["rightWing","leftWing"],["midfielder"],["defenderOne","defenderTwo"],["goalkeeper"]];
-  rows.forEach(keys=>{
-    const row=document.createElement("div");row.className="lineup-pitch-row";
-    keys.forEach(key=>{
-      const label=TEAM_LINEUP_POSITIONS.find(item=>item[0]===key)?.[1]||"";
-      const player=document.createElement("div");player.className="lineup-player";
-      const faceSources={
-        striker:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_1.png",
-        rightWing:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_4.png",
-        leftWing:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_2.png",
-        midfielder:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_6.png",
-        defenderOne:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_7.png",
-        defenderTwo:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_5.png",
-        goalkeeper:"https://captain-tsubasa.world/assets/img/character/chara/chara_1_1_3.png"
-      };
-      const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
-      const face=document.createElement("img");face.src=faceSources[key]||faceSources.striker;face.alt="";face.loading="lazy";face.referrerPolicy="no-referrer";
-      face.onerror=()=>{avatar.classList.add("lineup-avatar-fallback");avatar.textContent="⚽";};
-      avatar.append(face);
-      const text=document.createElement("span");text.className="lineup-player-name";text.textContent=String(profile?.lineup?.[key]||"").trim()||"—";
-      const position=document.createElement("small");position.textContent=label;
-      player.append(avatar,text,position);row.append(player);
-    });
-    pitch.append(row);
+  const realPlayerFaces={
+    striker:"https://commons.wikimedia.org/wiki/Special:FilePath/Cristiano_Ronaldo_2018_(cropped).jpg?width=120",
+    rightWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Mo_Salah.jpg?width=120",
+    leftWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Neymar_2018.jpg?width=120",
+    midfielder:"https://commons.wikimedia.org/wiki/Special:FilePath/Luka_Modric.jpg?width=120",
+    defenderOne:"https://commons.wikimedia.org/wiki/Special:FilePath/Virgil_van_Dijk_2019.jpg?width=120",
+    defenderTwo:"https://commons.wikimedia.org/wiki/Special:FilePath/Sergio_Ramos_2018.jpg?width=120",
+    goalkeeper:"https://commons.wikimedia.org/wiki/Special:FilePath/Manuel_Neuer_2019.jpg?width=120"
+  };
+  const positions=side==="home"
+    ?{goalkeeper:[7,50],defenderOne:[28,34],defenderTwo:[28,66],midfielder:[51,50],rightWing:[72,27],leftWing:[72,73],striker:[91,50]}
+    :{goalkeeper:[93,50],defenderOne:[72,34],defenderTwo:[72,66],midfielder:[49,50],rightWing:[28,27],leftWing:[28,73],striker:[9,50]};
+  TEAM_LINEUP_POSITIONS.forEach(([key,label])=>{
+    const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.left=x+"%";player.style.top=y+"%";
+    const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
+    const face=document.createElement("img");face.src=realPlayerFaces[key];face.alt=label+" footballer";face.loading="lazy";face.referrerPolicy="no-referrer";
+    face.onerror=()=>{avatar.classList.add("lineup-avatar-fallback");avatar.textContent="⚽";};
+    avatar.append(face);
+    const playerName=document.createElement("span");playerName.className="lineup-player-name";playerName.textContent=String(profile?.lineup?.[key]||"").trim()||"—";
+    const position=document.createElement("small");position.textContent=label;
+    player.append(avatar,playerName,position);pitch.append(player);
   });
   sideEl.append(pitch);
   if(!profile?.lineup||!Object.values(profile.lineup).some(value=>String(value||"").trim())){
