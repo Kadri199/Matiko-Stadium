@@ -67,7 +67,7 @@ const publicTeamProfileCache=new Map();
 const normalizePublicTeamName=value=>String(value||"").normalize("NFKC").replace(/[\\u064B-\\u065F\\u0670ـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\\s+/g,"").toLowerCase();
 async function getPublicTeamProfile(uid,name){
   let resolvedUid=String(uid||"").trim();
-  if(!resolvedUid&&name){
+  if((!resolvedUid||resolvedUid==="admin")&&name){
     const found=registeredTeamProfiles.find(team=>normalizePublicTeamName(team.fullName)===normalizePublicTeamName(name));
     resolvedUid=found?.uid||"";
   }
