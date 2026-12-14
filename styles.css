@@ -535,3 +535,8 @@
 /* Lift both team formations toward their team headings without changing pitch geometry. */
 .lineup-player{transform:translate(-50%,calc(-50% - 22px)) scale(.88)!important}
 @media(max-width:600px){.lineup-player{transform:translate(-50%,calc(-50% - 16px)) scale(.88)!important}}
+
+
+/* Align the small goal-area markings with the raised goalkeeper markers. */
+.lineup-half-pitch:after{transform:translateY(-22px)!important}
+@media(max-width:600px){.lineup-half-pitch:after{transform:translateY(-16px)!important}}
