@@ -86,11 +86,11 @@ function buildLineupSide(name,profile,side){
   const realPlayerFaces={
     striker:"https://commons.wikimedia.org/wiki/Special:FilePath/Cristiano_Ronaldo_2018_(cropped).jpg?width=120",
     rightWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Mo_Salah.jpg?width=120",
-    leftWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Neymar_2018.jpg?width=120",
+    leftWing:"https://commons.wikimedia.org/wiki/Special:FilePath/Neymar_PSG.jpg?width=120",
     midfielder:"https://commons.wikimedia.org/wiki/Special:FilePath/Luka_Modric.jpg?width=120",
     defenderOne:"https://commons.wikimedia.org/wiki/Special:FilePath/Virgil_van_Dijk_2019.jpg?width=120",
-    defenderTwo:"https://commons.wikimedia.org/wiki/Special:FilePath/Sergio_Ramos_2018.jpg?width=120",
-    goalkeeper:"https://commons.wikimedia.org/wiki/Special:FilePath/Manuel_Neuer_2019.jpg?width=120"
+    defenderTwo:"https://commons.wikimedia.org/wiki/Special:FilePath/Sergio_Ramos.jpg?width=120",
+    goalkeeper:"https://commons.wikimedia.org/wiki/Special:FilePath/S04_Manuel_Neuner_01.jpg?width=120"
   };
   const positions=side==="home"
     ?{goalkeeper:[7,50],defenderOne:[28,34],defenderTwo:[28,66],midfielder:[51,50],rightWing:[72,27],leftWing:[72,73],striker:[91,50]}
