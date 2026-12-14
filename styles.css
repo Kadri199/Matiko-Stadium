@@ -365,3 +365,9 @@
  .lineup-player small{font-size:6px}
  .lineup-field-vs:before{width:30px;height:30px}
 }
+
+
+/* Final formation correction: pin player markers to their exact half-pitch coordinates. */
+.lineup-half-pitch{position:relative!important;overflow:hidden}
+.lineup-player{position:absolute!important;transform:translate(-50%,-50%)!important}
+.lineup-player-goalkeeper{z-index:4}
