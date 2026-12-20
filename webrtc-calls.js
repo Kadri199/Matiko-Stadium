@@ -306,39 +306,91 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   async function switchCamera() {
     if (!localStream || !currentPeer || activeMediaType !== "video" || !mediaUi) return;
     const currentTrack = localStream.getVideoTracks()[0];
-    const nextFacing = activeFacingMode === "environment" ? "user" : "environment";
-    mediaUi.cameraSwitch.disabled = true;
-    mediaUi.cameraSwitch.textContent = "جارٍ تبديل الكاميرا...";
+    const previousFacing = activeFacingMode;
+    const nextFacing = previousFacing === "environment" ? "user" : "environment";
+    const sender = currentPeer.getSenders().find(item => item.track?.kind === "video");
+    if (!sender) {
+      mediaUi.state.textContent = "تعذر العثور على مسار الكاميرا في المكالمة.";
+      return;
+    }
+
+    const button = mediaUi.cameraSwitch;
+    button.disabled = true;
+    button.textContent = "جارٍ تبديل الكاميرا...";
+    let replacementTrack = null;
     try {
-      const replacementStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: nextFacing }, width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
-      });
-      const replacementTrack = replacementStream.getVideoTracks()[0];
-      if (!replacementTrack) {
-        replacementStream.getTracks().forEach(track => track.stop());
-        throw new Error("لم يتم العثور على كاميرا متاحة.");
-      }
-      const sender = currentPeer.getSenders().find(item => item.track?.kind === "video");
-      if (!sender) {
-        replacementStream.getTracks().forEach(track => track.stop());
-        throw new Error("تعذر العثور على مسار الفيديو.");
-      }
-      await sender.replaceTrack(replacementTrack);
-      activeFacingMode = nextFacing;
+      // Many Android phones cannot open the second camera while the first
+      // camera track is still active. Release it before requesting the other one.
       if (currentTrack) {
         localStream.removeTrack(currentTrack);
         currentTrack.stop();
       }
+
+      let replacementStream;
+      try {
+        replacementStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { exact: nextFacing },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
+        });
+      } catch (exactError) {
+        // Some browsers expose only a generic camera; retry with a preference.
+        replacementStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: nextFacing },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
+        });
+      }
+
+      replacementTrack = replacementStream.getVideoTracks()[0];
+      if (!replacementTrack) {
+        replacementStream.getTracks().forEach(track => track.stop());
+        throw new Error("لم يتم العثور على كاميرا متاحة.");
+      }
+
+      await sender.replaceTrack(replacementTrack);
       localStream.addTrack(replacementTrack);
+      activeFacingMode = nextFacing;
       mediaUi.localVideo.srcObject = localStream;
-      mediaUi.cameraSwitch.textContent = nextFacing === "environment" ? "🔄 إلى الأمامية" : "🔄 إلى الخلفية";
+      await mediaUi.localVideo.play().catch(() => {});
+      mediaUi.state.textContent = "تم تبديل الكاميرا بنجاح.";
+      button.textContent = nextFacing === "environment" ? "🔄 إلى الأمامية" : "🔄 إلى الخلفية";
     } catch (error) {
       console.error("Camera switch failed:", error);
+      if (replacementTrack) replacementTrack.stop();
+
+      // Try to restore the previous camera so the call is not left without video.
+      try {
+        const restoreStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: previousFacing },
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          },
+          audio: false
+        });
+        const restoredTrack = restoreStream.getVideoTracks()[0];
+        if (restoredTrack) {
+          await sender.replaceTrack(restoredTrack);
+          localStream.addTrack(restoredTrack);
+          mediaUi.localVideo.srcObject = localStream;
+          await mediaUi.localVideo.play().catch(() => {});
+        } else {
+          restoreStream.getTracks().forEach(track => track.stop());
+        }
+      } catch (restoreError) {
+        console.warn("Could not restore previous camera:", restoreError);
+      }
       mediaUi.state.textContent = "تعذر تبديل الكاميرا: " + (error.message || "تحقق من أذونات الكاميرا.");
-      mediaUi.cameraSwitch.textContent = "🔄 تبديل الكاميرا";
+      button.textContent = "🔄 تبديل الكاميرا";
     } finally {
-      if (mediaUi) mediaUi.cameraSwitch.disabled = false;
+      if (mediaUi) button.disabled = false;
     }
   }
 
