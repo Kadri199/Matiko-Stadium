@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import { readPublicRows } from "./supabase.js";
 import { triggerMatikoNotification } from "./push-trigger.js";
-import { attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=20261220-camera-ui";
+import { attachGlobalIncomingCallListener } from "./webrtc-calls.js?v=20261220-camera-diagnostic";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
