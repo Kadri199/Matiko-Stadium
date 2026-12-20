@@ -170,6 +170,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   let callConnectedAt = null;
   let callDurationTimer = null;
   let activeMediaType = null;
+  let activeFacingMode = "user";
   const incomingCards = new Map();
 
   function setStatus(value, error = false) {
@@ -267,6 +268,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   }
 
   async function preparePeer(callRef, isCaller, mediaType, remoteName, facingMode = "user") {
+    activeFacingMode = facingMode;
     localStream = await acquireMedia(mediaType, facingMode);
     remoteStream = new MediaStream();
     let rtcConfig = ICE_CONFIG;
@@ -322,8 +324,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   async function switchCamera() {
     if (!localStream || !currentPeer || activeMediaType !== "video" || !mediaUi) return;
     const currentTrack = localStream.getVideoTracks()[0];
-    const currentFacing = currentTrack?.getSettings?.().facingMode || "user";
-    const nextFacing = currentFacing === "environment" ? "user" : "environment";
+    const nextFacing = activeFacingMode === "environment" ? "user" : "environment";
     mediaUi.cameraSwitch.disabled = true;
     mediaUi.cameraSwitch.textContent = "جارٍ تبديل الكاميرا...";
     try {
@@ -332,10 +333,17 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
         audio: false
       });
       const replacementTrack = replacementStream.getVideoTracks()[0];
-      if (!replacementTrack) throw new Error("لم يتم العثور على كاميرا متاحة.");
+      if (!replacementTrack) {
+        replacementStream.getTracks().forEach(track => track.stop());
+        throw new Error("لم يتم العثور على كاميرا متاحة.");
+      }
       const sender = currentPeer.getSenders().find(item => item.track?.kind === "video");
-      if (!sender) throw new Error("تعذر العثور على مسار الفيديو.");
+      if (!sender) {
+        replacementStream.getTracks().forEach(track => track.stop());
+        throw new Error("تعذر العثور على مسار الفيديو.");
+      }
       await sender.replaceTrack(replacementTrack);
+      activeFacingMode = nextFacing;
       if (currentTrack) {
         localStream.removeTrack(currentTrack);
         currentTrack.stop();
