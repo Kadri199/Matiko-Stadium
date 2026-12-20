@@ -305,29 +305,66 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   async function switchCamera() {
     if (!localStream || !currentPeer || activeMediaType !== "video" || !mediaUi) return;
+
     const currentTrack = localStream.getVideoTracks()[0];
-    const previousFacing = activeFacingMode;
-    const nextFacing = previousFacing === "environment" ? "user" : "environment";
     const sender = currentPeer.getSenders().find(item => item.track?.kind === "video");
-    if (!sender) {
-      mediaUi.state.textContent = "تعذر العثور على مسار الكاميرا في المكالمة.";
+    if (!sender || !currentTrack) {
+      mediaUi.state.textContent = "تعذر العثور على الكاميرا الحالية داخل المكالمة.";
       return;
     }
 
     const button = mediaUi.cameraSwitch;
+    const previousFacing = activeFacingMode;
+    const previousDeviceId = currentTrack.getSettings?.().deviceId || "";
+    const nextFacing = previousFacing === "environment" ? "user" : "environment";
     button.disabled = true;
     button.textContent = "جارٍ تبديل الكاميرا...";
+    let replacementStream = null;
     let replacementTrack = null;
+
     try {
-      // Many Android phones cannot open the second camera while the first
-      // camera track is still active. Release it before requesting the other one.
-      if (currentTrack) {
-        localStream.removeTrack(currentTrack);
-        currentTrack.stop();
+      // Prefer selecting the actual other physical camera by deviceId.
+      // This is more reliable than facingMode on several Android WebViews.
+      let cameras = [];
+      try {
+        cameras = (await navigator.mediaDevices.enumerateDevices())
+          .filter(device => device.kind === "videoinput");
+      } catch (enumerateError) {
+        console.warn("Camera enumeration failed; using facingMode:", enumerateError);
       }
 
-      let replacementStream;
-      try {
+      const currentCamera = cameras.find(device => device.deviceId === previousDeviceId);
+      const label = (currentCamera?.label || "").toLowerCase();
+      const wantsBack = nextFacing === "environment";
+      const preferred = cameras.filter(device => device.deviceId !== previousDeviceId);
+      const namedTarget = preferred.find(device => {
+        const name = (device.label || "").toLowerCase();
+        return wantsBack
+          ? /back|rear|environment|world|خلف/.test(name)
+          : /front|user|facetime|أمام|امام/.test(name);
+      });
+      const targetCamera = namedTarget || preferred[0];
+
+      // Release the old camera before opening another one (Android camera HAL).
+      localStream.removeTrack(currentTrack);
+      currentTrack.stop();
+
+      if (targetCamera?.deviceId) {
+        try {
+          replacementStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              deviceId: { exact: targetCamera.deviceId },
+              width: { ideal: 640 },
+              height: { ideal: 480 }
+            },
+            audio: false
+          });
+        } catch (deviceError) {
+          console.warn("Could not open alternate camera by deviceId; trying facingMode:", deviceError);
+        }
+      }
+
+      if (!replacementStream) {
         replacementStream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { exact: nextFacing },
@@ -336,22 +373,14 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
           },
           audio: false
         });
-      } catch (exactError) {
-        // Some browsers expose only a generic camera; retry with a preference.
-        replacementStream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: nextFacing },
-            width: { ideal: 640 },
-            height: { ideal: 480 }
-          },
-          audio: false
-        });
       }
 
       replacementTrack = replacementStream.getVideoTracks()[0];
-      if (!replacementTrack) {
-        replacementStream.getTracks().forEach(track => track.stop());
-        throw new Error("لم يتم العثور على كاميرا متاحة.");
+      if (!replacementTrack) throw new Error("لم يتم العثور على كاميرا متاحة.");
+
+      const actualDeviceId = replacementTrack.getSettings?.().deviceId || "";
+      if (previousDeviceId && actualDeviceId && previousDeviceId === actualDeviceId && cameras.length > 1) {
+        throw new Error("المتصفح أعاد تشغيل الكاميرا نفسها بدل الكاميرا الأخرى.");
       }
 
       await sender.replaceTrack(replacementTrack);
@@ -359,20 +388,19 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       activeFacingMode = nextFacing;
       mediaUi.localVideo.srcObject = localStream;
       await mediaUi.localVideo.play().catch(() => {});
-      mediaUi.state.textContent = "تم تبديل الكاميرا بنجاح.";
+      mediaUi.state.textContent = "تم تبديل الكاميرا.";
       button.textContent = nextFacing === "environment" ? "🔄 إلى الأمامية" : "🔄 إلى الخلفية";
     } catch (error) {
       console.error("Camera switch failed:", error);
-      if (replacementTrack) replacementTrack.stop();
+      replacementStream?.getTracks().forEach(track => track.stop());
 
-      // Try to restore the previous camera so the call is not left without video.
+      // Restore the exact previous camera when possible, not just its facing hint.
       try {
+        const restoreConstraints = previousDeviceId
+          ? { deviceId: { exact: previousDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+          : { facingMode: { ideal: previousFacing }, width: { ideal: 640 }, height: { ideal: 480 } };
         const restoreStream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: previousFacing },
-            width: { ideal: 640 },
-            height: { ideal: 480 }
-          },
+          video: restoreConstraints,
           audio: false
         });
         const restoredTrack = restoreStream.getVideoTracks()[0];
@@ -387,8 +415,8 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       } catch (restoreError) {
         console.warn("Could not restore previous camera:", restoreError);
       }
-      mediaUi.state.textContent = "تعذر تبديل الكاميرا: " + (error.message || "تحقق من أذونات الكاميرا.");
-      button.textContent = "🔄 تبديل الكاميرا";
+      mediaUi.state.textContent = "فشل تبديل الكاميرا: " + (error.message || "تحقق من أذونات الكاميرا.");
+      button.textContent = "🔄 إعادة محاولة تبديل الكاميرا";
     } finally {
       if (mediaUi) button.disabled = false;
     }
