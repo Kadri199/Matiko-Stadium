@@ -180,23 +180,29 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   function makeCallWindow(mediaType, remoteName) {
     callWindow?.remove();
     const overlay = document.createElement("div");
+    overlay.className = "matiko-call-overlay";
     overlay.dir = "rtl";
     overlay.style.cssText = "position:fixed;inset:0;z-index:10050;background:#071b13e8;display:flex;align-items:center;justify-content:center;padding:14px;font-family:Cairo,sans-serif";
     const panel = document.createElement("section");
+    panel.className = "matiko-call-panel";
     panel.style.cssText = "width:min(680px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:18px;padding:16px;color:#18352b;display:flex;flex-direction:column;gap:10px";
     const heading = document.createElement("h2");
     heading.textContent = (mediaType === "video" ? "📹 مكالمة فيديو" : "📞 مكالمة صوتية") + " — " + (remoteName || title);
     heading.style.cssText = "font-size:17px;margin:0";
     const state = document.createElement("p");
+    state.className = "matiko-call-state";
     state.textContent = "جارٍ الاتصال...";
     state.style.cssText = "margin:0;color:#64756b;font-size:12px";
     const videos = document.createElement("div");
+    videos.className = "matiko-call-video-grid";
     videos.style.cssText = "display:" + (mediaType === "video" ? "grid" : "none") + ";grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px";
     const remoteVideo = document.createElement("video");
+    remoteVideo.className = "matiko-call-video matiko-call-remote-video";
     remoteVideo.autoplay = true;
     remoteVideo.playsInline = true;
     remoteVideo.style.cssText = "width:100%;max-height:48vh;min-height:180px;object-fit:cover;background:#10251c;border-radius:12px";
     const localVideo = document.createElement("video");
+    localVideo.className = "matiko-call-video matiko-call-local-video";
     localVideo.autoplay = true;
     localVideo.muted = true;
     localVideo.playsInline = true;
@@ -205,10 +211,12 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     const remoteAudio = document.createElement("audio");
     remoteAudio.autoplay = true;
     const cameraSwitch = document.createElement("button");
+    cameraSwitch.className = "matiko-call-switch";
     cameraSwitch.type = "button";
     cameraSwitch.textContent = "🔄 تبديل الكاميرا";
     cameraSwitch.style.cssText = "display:" + (mediaType === "video" ? "inline-flex" : "none") + ";align-self:center;justify-content:center;border:1px solid #cbded2;border-radius:10px;padding:10px 14px;background:#e7f0eb;color:#14543c;font:800 12px Cairo,sans-serif;cursor:pointer";
     const hangup = document.createElement("button");
+    hangup.className = "matiko-call-hangup";
     hangup.type = "button";
     hangup.textContent = "إنهاء المكالمة";
     hangup.style.cssText = "border:0;border-radius:10px;padding:11px 16px;background:#a83232;color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer";
@@ -666,3 +674,19 @@ export function attachGlobalIncomingCallListener({ user = auth.currentUser, curr
     document.getElementById("matiko-global-call-error")?.remove();
   };
 }
+
+
+/* Premium in-call surface */
+.matiko-call-overlay{background:radial-gradient(ellipse at 15% 10%,#1d8b72b8,transparent 42%),radial-gradient(ellipse at 90% 85%,#4553a7a8,transparent 44%),#061827ed!important;backdrop-filter:blur(15px)!important}
+.matiko-call-panel{width:min(820px,100%)!important;max-height:94dvh!important;padding:clamp(15px,3vw,25px)!important;gap:15px!important;border:1px solid #ffffffb8!important;border-radius:27px!important;background:linear-gradient(145deg,#fff,#edf6fa)!important;box-shadow:0 8px 0 #d7e6e9,0 35px 90px #0008,inset 0 1px 0 #fff!important}
+.matiko-call-panel h2{font-size:clamp(17px,3vw,23px)!important;color:#102d40!important}
+.matiko-call-state{align-self:flex-start;padding:7px 12px;border-radius:999px;background:linear-gradient(135deg,#ddf8eb,#e8efff);color:#08745c!important;font-weight:800!important}
+.matiko-call-video-grid{gap:12px!important}
+.matiko-call-video{border:2px solid #fff;box-shadow:0 6px 0 #dce8ed,0 17px 32px #102b4326;min-height:180px!important}
+.matiko-call-remote-video{background:radial-gradient(circle at 50% 30%,#1b4d5d,#071827)!important}
+.matiko-call-local-video{background:linear-gradient(145deg,#0d5e50,#152d4c)!important}
+.matiko-call-switch,.matiko-call-hangup{min-height:46px;border-radius:14px!important;font-weight:900!important;box-shadow:0 5px 0 #0b4f40,0 12px 22px #102b4322!important}
+.matiko-call-switch{background:linear-gradient(135deg,#d9fff0,#dceaff)!important;color:#075d49!important;border:1px solid #a9dcca!important}
+.matiko-call-hangup{background:linear-gradient(135deg,#fa665e,#c9364b)!important;box-shadow:0 5px 0 #8d2639,0 12px 22px #8d263933!important}
+.matiko-call-switch:hover,.matiko-call-hangup:hover{transform:translateY(-2px);filter:brightness(1.04)}
+@media(max-width:560px){.matiko-call-panel{border-radius:21px!important}.matiko-call-video-grid{grid-template-columns:1fr!important}.matiko-call-remote-video{min-height:34vh!important;max-height:43vh!important}.matiko-call-local-video{min-height:20vh!important;max-height:25vh!important}.matiko-call-switch,.matiko-call-hangup{width:100%}}
