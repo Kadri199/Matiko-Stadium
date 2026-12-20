@@ -127,12 +127,27 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   const videoButton = document.createElement("button");
   videoButton.type = "button";
   videoButton.textContent = "📹 صوت + فيديو";
+  const cameraChoice = document.createElement("div");
+  cameraChoice.style.cssText = "display:none;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;background:#e7f0eb;border:1px solid #cbded2;border-radius:11px";
+  const cameraChoiceLabel = document.createElement("span");
+  cameraChoiceLabel.textContent = "اختر الكاميرا:";
+  cameraChoiceLabel.style.cssText = "color:#244b3a;font-weight:800";
+  const frontCameraButton = document.createElement("button");
+  frontCameraButton.type = "button";
+  frontCameraButton.textContent = "🤳 الأمامية";
+  const rearCameraButton = document.createElement("button");
+  rearCameraButton.type = "button";
+  rearCameraButton.textContent = "📷 الخلفية";
+  [frontCameraButton, rearCameraButton].forEach(button => {
+    button.style.cssText = "border:0;border-radius:9px;padding:9px 12px;background:#116149;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
+  });
+  cameraChoice.append(cameraChoiceLabel, frontCameraButton, rearCameraButton);
   [audioButton, videoButton].forEach(button => {
     button.style.cssText = "border:0;border-radius:9px;padding:9px 13px;background:#2563eb;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
   });
   const choiceBox = document.createElement("div");
   choiceBox.style.cssText = "display:none;align-items:center;gap:7px;flex-wrap:wrap";
-  choiceBox.append(audioButton, videoButton);
+  choiceBox.append(audioButton, videoButton, cameraChoice);
   const status = document.createElement("span");
   status.textContent = "المكالمات عبر الإنترنت";
   status.style.cssText = "color:#527060;font-weight:600";
@@ -189,11 +204,15 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     videos.append(remoteVideo, localVideo);
     const remoteAudio = document.createElement("audio");
     remoteAudio.autoplay = true;
+    const cameraSwitch = document.createElement("button");
+    cameraSwitch.type = "button";
+    cameraSwitch.textContent = "🔄 تبديل الكاميرا";
+    cameraSwitch.style.cssText = "display:" + (mediaType === "video" ? "inline-flex" : "none") + ";align-self:center;justify-content:center;border:1px solid #cbded2;border-radius:10px;padding:10px 14px;background:#e7f0eb;color:#14543c;font:800 12px Cairo,sans-serif;cursor:pointer";
     const hangup = document.createElement("button");
     hangup.type = "button";
     hangup.textContent = "إنهاء المكالمة";
     hangup.style.cssText = "border:0;border-radius:10px;padding:11px 16px;background:#a83232;color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer";
-    panel.append(heading, state, videos, remoteAudio, hangup);
+    panel.append(heading, state, videos, remoteAudio, cameraSwitch, hangup);
     overlay.append(panel);
     document.body.append(overlay);
     callWindow = overlay;
@@ -203,6 +222,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       remoteVideo,
       localVideo,
       remoteAudio,
+      cameraSwitch,
       close: () => { overlay.remove(); if (callWindow === overlay) callWindow = null; }
     };
   }
@@ -228,18 +248,18 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     callDurationTimer = setInterval(updateClock, 1000);
   }
 
-  async function acquireMedia(mediaType) {
+  async function acquireMedia(mediaType, facingMode = "user") {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("المتصفح لا يدعم تشغيل الكاميرا والميكروفون. افتح الموقع عبر HTTPS أو حدّث التطبيق.");
     }
     return navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: mediaType === "video" ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false
+      video: mediaType === "video" ? { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } } : false
     });
   }
 
-  async function preparePeer(callRef, isCaller, mediaType, remoteName) {
-    localStream = await acquireMedia(mediaType);
+  async function preparePeer(callRef, isCaller, mediaType, remoteName, facingMode = "user") {
+    localStream = await acquireMedia(mediaType, facingMode);
     remoteStream = new MediaStream();
     let rtcConfig = ICE_CONFIG;
     try {
@@ -274,8 +294,10 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       }
     };
     mediaUi = makeCallWindow(mediaType, remoteName);
-    if (mediaType === "video") mediaUi.localVideo.srcObject = localStream;
-    else mediaUi.localVideo.parentElement.style.display = "none";
+    if (mediaType === "video") {
+      mediaUi.localVideo.srcObject = localStream;
+      mediaUi.cameraSwitch.onclick = () => switchCamera();
+    } else mediaUi.localVideo.parentElement.style.display = "none";
 
     const remoteSide = isCaller ? "calleeCandidates" : "callerCandidates";
     candidateStop = onSnapshot(collection(callRef, remoteSide), snapshot => {
@@ -289,6 +311,39 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     return currentPeer;
   }
 
+  async function switchCamera() {
+    if (!localStream || !currentPeer || activeMediaType !== "video" || !mediaUi) return;
+    const currentTrack = localStream.getVideoTracks()[0];
+    const currentFacing = currentTrack?.getSettings?.().facingMode || "user";
+    const nextFacing = currentFacing === "environment" ? "user" : "environment";
+    mediaUi.cameraSwitch.disabled = true;
+    mediaUi.cameraSwitch.textContent = "جارٍ تبديل الكاميرا...";
+    try {
+      const replacementStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: nextFacing }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      const replacementTrack = replacementStream.getVideoTracks()[0];
+      if (!replacementTrack) throw new Error("لم يتم العثور على كاميرا متاحة.");
+      const sender = currentPeer.getSenders().find(item => item.track?.kind === "video");
+      if (!sender) throw new Error("تعذر العثور على مسار الفيديو.");
+      await sender.replaceTrack(replacementTrack);
+      if (currentTrack) {
+        localStream.removeTrack(currentTrack);
+        currentTrack.stop();
+      }
+      localStream.addTrack(replacementTrack);
+      mediaUi.localVideo.srcObject = localStream;
+      mediaUi.cameraSwitch.textContent = nextFacing === "environment" ? "🔄 إلى الأمامية" : "🔄 إلى الخلفية";
+    } catch (error) {
+      console.error("Camera switch failed:", error);
+      mediaUi.state.textContent = "تعذر تبديل الكاميرا: " + (error.message || "تحقق من أذونات الكاميرا.");
+      mediaUi.cameraSwitch.textContent = "🔄 تبديل الكاميرا";
+    } finally {
+      if (mediaUi) mediaUi.cameraSwitch.disabled = false;
+    }
+  }
+
   async function flushRemoteCandidates() {
     if (!currentPeer?.remoteDescription) return;
     const pending = remoteCandidateQueue.splice(0);
@@ -297,7 +352,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     }
   }
 
-  async function startCall(mediaType) {
+  async function startCall(mediaType, facingMode = "user") {
     if (currentCall) return;
     activeMediaType = mediaType;
     const targets = members.filter(uid => uid !== user.uid);
@@ -311,10 +366,11 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
         callerName: currentName,
         participantUids: members,
         mediaType,
+        cameraFacingMode: facingMode,
         status: "ringing",
         createdAt: serverTimestamp()
       });
-      await preparePeer(callRef, true, mediaType, "المشارك الآخر");
+      await preparePeer(callRef, true, mediaType, "المشارك الآخر", facingMode);
       const offer = await currentPeer.createOffer();
       await currentPeer.setLocalDescription(offer);
       await updateDoc(callRef, { offer: { type: offer.type, sdp: offer.sdp } });
@@ -497,8 +553,24 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     });
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
 
-  audioButton.onclick = () => { choiceBox.style.display = "none"; startCall("audio"); };
-  videoButton.onclick = () => { choiceBox.style.display = "none"; startCall("video"); };
+  audioButton.onclick = () => {
+    cameraChoice.style.display = "none";
+    choiceBox.style.display = "none";
+    startCall("audio");
+  };
+  videoButton.onclick = () => {
+    cameraChoice.style.display = cameraChoice.style.display === "flex" ? "none" : "flex";
+  };
+  frontCameraButton.onclick = () => {
+    cameraChoice.style.display = "none";
+    choiceBox.style.display = "none";
+    startCall("video", "user");
+  };
+  rearCameraButton.onclick = () => {
+    cameraChoice.style.display = "none";
+    choiceBox.style.display = "none";
+    startCall("video", "environment");
+  };
   setStatus("جاهز للاتصال. اسمح باستخدام الميكروفون أو الكاميرا عند الطلب.");
   return () => {
     incomingStop?.(); incomingStop = null;
