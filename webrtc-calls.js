@@ -304,16 +304,38 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   }
 
   async function switchCamera() {
-    if (!localStream || !currentPeer || activeMediaType !== "video" || !mediaUi) return;
+    const button = mediaUi?.cameraSwitch;
+    // Give immediate visible feedback even when call state is incomplete.
+    if (button) {
+      button.disabled = true;
+      button.textContent = "جارٍ فحص الكاميرا...";
+    }
+    if (!localStream || !currentPeer || activeMediaType !== "video" || !mediaUi) {
+      if (mediaUi?.state) mediaUi.state.textContent = "وصل الضغط على زر التبديل، لكن حالة الفيديو غير جاهزة. أعد الاتصال بالفيديو ثم حاول مجدداً.";
+      if (button) {
+        button.disabled = false;
+        button.textContent = "🔄 إعادة المحاولة";
+      }
+      console.warn("Camera switch blocked: call state is not ready", {
+        hasLocalStream: !!localStream,
+        hasPeer: !!currentPeer,
+        activeMediaType,
+        hasMediaUi: !!mediaUi
+      });
+      return;
+    }
 
     const currentTrack = localStream.getVideoTracks()[0];
     const sender = currentPeer.getSenders().find(item => item.track?.kind === "video");
     if (!sender || !currentTrack) {
-      mediaUi.state.textContent = "تعذر العثور على الكاميرا الحالية داخل المكالمة.";
+      mediaUi.state.textContent = "وصل الضغط على زر التبديل، لكن لم يتم العثور على مسار الفيديو المرسل.";
+      if (button) {
+        button.disabled = false;
+        button.textContent = "🔄 إعادة المحاولة";
+      }
       return;
     }
 
-    const button = mediaUi.cameraSwitch;
     const previousFacing = activeFacingMode;
     const previousDeviceId = currentTrack.getSettings?.().deviceId || "";
     const nextFacing = previousFacing === "environment" ? "user" : "environment";
