@@ -329,7 +329,7 @@ service cloud.firestore {
           && request.resource.data.mediaType in ["audio","video"]
           && request.resource.data.status == "ringing"
           && request.resource.data.createdAt is timestamp
-          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","cameraFacingMode","status","createdAt"]);
       }
       allow read: if canUseTeamDirectCalls() && request.auth.uid in resource.data.participantUids;
       allow create: if canUseTeamDirectCalls() && validTeamDirectCallCreate();
@@ -379,7 +379,7 @@ service cloud.firestore {
           && request.resource.data.mediaType in ["audio", "video"]
           && request.resource.data.status == "ringing"
           && request.resource.data.createdAt is timestamp
-          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","cameraFacingMode","status","createdAt"]);
       }
       allow read: if canUseChallengeCalls() && request.auth.uid in resource.data.participantUids;
       allow create: if canUseChallengeCalls() && validChallengeCallCreate();
@@ -424,7 +424,7 @@ service cloud.firestore {
           && request.resource.data.mediaType in ["audio","video"]
           && request.resource.data.status == "ringing"
           && request.resource.data.createdAt is timestamp
-          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","cameraFacingMode","status","createdAt"]);
       }
       allow read: if canUseDirectCalls() && request.auth.uid in resource.data.participantUids;
       allow create: if canUseDirectCalls() && validDirectCallCreate();
@@ -470,7 +470,7 @@ service cloud.firestore {
           && request.resource.data.mediaType in ["audio","video"]
           && request.resource.data.status == "ringing"
           && request.resource.data.createdAt is timestamp
-          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","status","createdAt"]);
+          && request.resource.data.keys().hasOnly(["callerUid","callerName","participantUids","mediaType","cameraFacingMode","status","createdAt"]);
       }
       allow read: if canUseGroupCalls() && request.auth.uid in resource.data.participantUids;
       allow create: if canUseGroupCalls() && validGroupCallCreate();
