@@ -157,3 +157,19 @@ footer{background:linear-gradient(110deg,#061725,#0b3d49 65%,#075d4d);border-top
  .profile-shortcuts{gap:9px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Premium in-call surface */
+.matiko-call-overlay{background:radial-gradient(ellipse at 15% 10%,#1d8b72b8,transparent 42%),radial-gradient(ellipse at 90% 85%,#4553a7a8,transparent 44%),#061827ed!important;backdrop-filter:blur(15px)!important}
+.matiko-call-panel{width:min(820px,100%)!important;max-height:94dvh!important;padding:clamp(15px,3vw,25px)!important;gap:15px!important;border:1px solid #ffffffb8!important;border-radius:27px!important;background:linear-gradient(145deg,#fff,#edf6fa)!important;box-shadow:0 8px 0 #d7e6e9,0 35px 90px #0008,inset 0 1px 0 #fff!important}
+.matiko-call-panel h2{font-size:clamp(17px,3vw,23px)!important;color:#102d40!important}
+.matiko-call-state{align-self:flex-start;padding:7px 12px;border-radius:999px;background:linear-gradient(135deg,#ddf8eb,#e8efff);color:#08745c!important;font-weight:800!important}
+.matiko-call-video-grid{gap:12px!important}
+.matiko-call-video{border:2px solid #fff;box-shadow:0 6px 0 #dce8ed,0 17px 32px #102b4326;min-height:180px!important}
+.matiko-call-remote-video{background:radial-gradient(circle at 50% 30%,#1b4d5d,#071827)!important}
+.matiko-call-local-video{background:linear-gradient(145deg,#0d5e50,#152d4c)!important}
+.matiko-call-switch,.matiko-call-hangup{min-height:46px;border-radius:14px!important;font-weight:900!important;box-shadow:0 5px 0 #0b4f40,0 12px 22px #102b4322!important}
+.matiko-call-switch{background:linear-gradient(135deg,#d9fff0,#dceaff)!important;color:#075d49!important;border:1px solid #a9dcca!important}
+.matiko-call-hangup{background:linear-gradient(135deg,#fa665e,#c9364b)!important;box-shadow:0 5px 0 #8d2639,0 12px 22px #8d263933!important}
+.matiko-call-switch:hover,.matiko-call-hangup:hover{transform:translateY(-2px);filter:brightness(1.04)}
+@media(max-width:560px){.matiko-call-panel{border-radius:21px!important}.matiko-call-video-grid{grid-template-columns:1fr!important}.matiko-call-remote-video{min-height:34vh!important;max-height:43vh!important}.matiko-call-local-video{min-height:20vh!important;max-height:25vh!important}.matiko-call-switch,.matiko-call-hangup{width:100%}}
+
