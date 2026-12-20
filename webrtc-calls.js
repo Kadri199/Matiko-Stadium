@@ -127,27 +127,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   const videoButton = document.createElement("button");
   videoButton.type = "button";
   videoButton.textContent = "📹 صوت + فيديو";
-  const cameraChoice = document.createElement("div");
-  cameraChoice.style.cssText = "display:none;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;background:#e7f0eb;border:1px solid #cbded2;border-radius:11px";
-  const cameraChoiceLabel = document.createElement("span");
-  cameraChoiceLabel.textContent = "اختر الكاميرا:";
-  cameraChoiceLabel.style.cssText = "color:#244b3a;font-weight:800";
-  const frontCameraButton = document.createElement("button");
-  frontCameraButton.type = "button";
-  frontCameraButton.textContent = "🤳 الأمامية";
-  const rearCameraButton = document.createElement("button");
-  rearCameraButton.type = "button";
-  rearCameraButton.textContent = "📷 الخلفية";
-  [frontCameraButton, rearCameraButton].forEach(button => {
-    button.style.cssText = "border:0;border-radius:9px;padding:9px 12px;background:#116149;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
-  });
-  cameraChoice.append(cameraChoiceLabel, frontCameraButton, rearCameraButton);
-  [audioButton, videoButton].forEach(button => {
-    button.style.cssText = "border:0;border-radius:9px;padding:9px 13px;background:#2563eb;color:white;font:800 12px Cairo,sans-serif;cursor:pointer";
-  });
   const choiceBox = document.createElement("div");
   choiceBox.style.cssText = "display:none;align-items:center;gap:7px;flex-wrap:wrap";
-  choiceBox.append(audioButton, videoButton, cameraChoice);
+  choiceBox.append(audioButton, videoButton);
   const status = document.createElement("span");
   status.textContent = "المكالمات عبر الإنترنت";
   status.style.cssText = "color:#527060;font-weight:600";
@@ -570,22 +552,12 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   }, error => setStatus("تعذر استقبال المكالمات: " + error.message, true));
 
   audioButton.onclick = () => {
-    cameraChoice.style.display = "none";
     choiceBox.style.display = "none";
     startCall("audio");
   };
   videoButton.onclick = () => {
-    cameraChoice.style.display = cameraChoice.style.display === "flex" ? "none" : "flex";
-  };
-  frontCameraButton.onclick = () => {
-    cameraChoice.style.display = "none";
     choiceBox.style.display = "none";
     startCall("video", "user");
-  };
-  rearCameraButton.onclick = () => {
-    cameraChoice.style.display = "none";
-    choiceBox.style.display = "none";
-    startCall("video", "environment");
   };
   setStatus("جاهز للاتصال. اسمح باستخدام الميكروفون أو الكاميرا عند الطلب.");
   return () => {
