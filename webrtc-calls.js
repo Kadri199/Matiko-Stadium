@@ -193,6 +193,13 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     videos.append(remoteVideo, localVideo);
     const remoteAudio = document.createElement("audio");
     remoteAudio.autoplay = true;
+    remoteAudio.playsInline = true;
+    remoteAudio.setAttribute("aria-label", "صوت المشارك الآخر");
+    const playbackButton = document.createElement("button");
+    playbackButton.type = "button";
+    playbackButton.textContent = "🔊 تفعيل الصوت والصورة";
+    playbackButton.style.cssText = "display:none;align-self:center;justify-content:center;border:0;border-radius:10px;padding:11px 16px;background:#176b4a;color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer";
+    playbackButton.onclick = () => playRemoteMedia();
     const cameraSwitch = document.createElement("button");
     cameraSwitch.className = "matiko-call-switch";
     cameraSwitch.type = "button";
@@ -203,7 +210,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     hangup.type = "button";
     hangup.textContent = "إنهاء المكالمة";
     hangup.style.cssText = "border:0;border-radius:10px;padding:11px 16px;background:#a83232;color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer";
-    panel.append(heading, state, videos, remoteAudio, cameraSwitch, hangup);
+    panel.append(heading, state, videos, remoteAudio, playbackButton, cameraSwitch, hangup);
     overlay.append(panel);
     document.body.append(overlay);
     callWindow = overlay;
@@ -213,12 +220,37 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       remoteVideo,
       localVideo,
       remoteAudio,
+      playbackButton,
       cameraSwitch,
       close: () => { overlay.remove(); if (callWindow === overlay) callWindow = null; }
     };
   }
 
   let mediaUi = null;
+  let remoteVideoStream = null;
+
+  async function playRemoteMedia() {
+    if (!mediaUi) return;
+    const attempts = [];
+    if (activeMediaType === "video") {
+      if (mediaUi.remoteVideo && mediaUi.remoteVideo.srcObject) {
+        attempts.push(mediaUi.remoteVideo.play());
+      }
+      if (mediaUi.remoteAudio && mediaUi.remoteAudio.srcObject) {
+        attempts.push(mediaUi.remoteAudio.play());
+      }
+    } else if (mediaUi.remoteAudio && mediaUi.remoteAudio.srcObject) {
+      attempts.push(mediaUi.remoteAudio.play());
+    }
+    const results = await Promise.allSettled(attempts);
+    const blocked = results.some(result => result.status === "rejected");
+    if (mediaUi?.playbackButton) {
+      mediaUi.playbackButton.style.display = blocked ? "inline-flex" : "none";
+    }
+    if (blocked && mediaUi?.state) {
+      mediaUi.state.textContent = "الاتصال قائم؛ اضغط «تفعيل الصوت والصورة» للسماح بتشغيل الوسائط.";
+    }
+  }
 
   function formatCallDuration(totalSeconds) {
     const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -252,7 +284,10 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
   async function preparePeer(callRef, isCaller, mediaType, remoteName, facingMode = "user") {
     activeFacingMode = facingMode;
     localStream = await acquireMedia(mediaType, facingMode);
+    // Keep incoming audio and video in separate streams. This prevents muted
+    // video autoplay from suppressing call audio on mobile browsers/WebViews.
     remoteStream = new MediaStream();
+    remoteVideoStream = new MediaStream();
     let rtcConfig = ICE_CONFIG;
     try {
       rtcConfig = await getCallIceConfig();
@@ -263,11 +298,45 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     currentPeer = new RTCPeerConnection(rtcConfig);
     localStream.getTracks().forEach(track => currentPeer.addTrack(track, localStream));
     currentPeer.ontrack = event => {
-      event.streams[0]?.getTracks().forEach(track => remoteStream.addTrack(track));
-      if (mediaUi) {
-        if (mediaType === "video") mediaUi.remoteVideo.srcObject = remoteStream;
-        else mediaUi.remoteAudio.srcObject = remoteStream;
+      const track = event.track;
+      if (track) {
+        const targetStream = track.kind === "video" ? remoteVideoStream : remoteStream;
+        if (!targetStream.getTracks().some(existing => existing.id === track.id)) {
+          targetStream.addTrack(track);
+        }
       }
+
+      // Some browsers provide an empty event.streams array; event.track above
+      // still attaches the received media. Also accept any additional tracks
+      // supplied by the browser without adding duplicates.
+      event.streams?.forEach(stream => {
+        stream.getTracks().forEach(streamTrack => {
+          const targetStream = streamTrack.kind === "video" ? remoteVideoStream : remoteStream;
+          if (!targetStream.getTracks().some(existing => existing.id === streamTrack.id)) {
+            targetStream.addTrack(streamTrack);
+          }
+        });
+      });
+
+      if (mediaUi) {
+        if (mediaType === "video") {
+          mediaUi.remoteVideo.srcObject = remoteVideoStream;
+          mediaUi.remoteVideo.muted = true;
+          mediaUi.remoteAudio.srcObject = remoteStream;
+        } else {
+          mediaUi.remoteAudio.srcObject = remoteStream;
+        }
+        playRemoteMedia().catch(error => console.warn("Remote media playback attempt failed:", error));
+        track?.addEventListener("unmute", () => {
+          playRemoteMedia().catch(error => console.warn("Remote media playback retry failed:", error));
+        });
+      }
+      console.info("Remote WebRTC track received:", {
+        kind: track?.kind,
+        id: track?.id,
+        readyState: track?.readyState,
+        streams: event.streams?.length || 0
+      });
     };
     currentPeer.onicecandidate = async event => {
       if (!event.candidate || !currentCall) return;
@@ -287,9 +356,19 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     };
     mediaUi = makeCallWindow(mediaType, remoteName);
     if (mediaType === "video") {
+      mediaUi.remoteVideo.muted = true;
       mediaUi.localVideo.srcObject = localStream;
+      mediaUi.localVideo.play().catch(error => console.warn("Local preview autoplay blocked:", error));
       mediaUi.cameraSwitch.onclick = () => switchCamera();
-    } else mediaUi.localVideo.parentElement.style.display = "none";
+    } else {
+      mediaUi.localVideo.parentElement.style.display = "none";
+    }
+    mediaUi.remoteVideo.addEventListener("loadedmetadata", () => {
+      playRemoteMedia().catch(error => console.warn("Remote video playback retry failed:", error));
+    });
+    mediaUi.remoteAudio.addEventListener("loadedmetadata", () => {
+      playRemoteMedia().catch(error => console.warn("Remote audio playback retry failed:", error));
+    });
 
     const remoteSide = isCaller ? "calleeCandidates" : "callerCandidates";
     candidateStop = onSnapshot(collection(callRef, remoteSide), snapshot => {
@@ -578,7 +657,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     }
     incomingCards.clear();
     localStream?.getTracks().forEach(track => track.stop()); localStream = null;
-    remoteStream = null; remoteCandidateQueue = [];
+    remoteStream = null;
+    remoteVideoStream = null;
+    remoteCandidateQueue = [];
     mediaUi?.close(); mediaUi = null;
     currentCall = null;
   }
