@@ -113,6 +113,8 @@ async function sendCallInviteDirect(identity, eventData, env) {
   const body = "مكالمة واردة من " + callerName;
   const seenTokens = new Set();
   let sentCount = 0;
+  let attemptedCount = 0;
+  let lastFcmError = "";
   const fcmUrl = "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(serviceAccount.project_id) + "/messages:send";
 
   for (const uid of recipients) {
@@ -152,16 +154,25 @@ async function sendCallInviteDirect(identity, eventData, env) {
           }
         }
       };
+      attemptedCount++;
       const response = await fetch(fcmUrl, {
         method: "POST",
         headers: { authorization: "Bearer " + token, "content-type": "application/json" },
         body: JSON.stringify(message)
       });
       if (response.ok) sentCount++;
-      else console.error("Direct call push failed for one token:", response.status, (await response.text()).slice(0, 300));
+      else {
+        lastFcmError = "FCM rejected a recipient token (" + response.status + "): " + (await response.text()).slice(0, 220);
+        console.error("Direct call push failed for one token:", lastFcmError);
+      }
     }
   }
-  return { ok: true, direct: true, recipientCount: recipients.length, successfulDeviceDeliveries: sentCount };
+  if (sentCount === 0) {
+    throw new Error(attemptedCount === 0
+      ? "No registered device tokens were found for the recipient account."
+      : (lastFcmError || "FCM did not accept any recipient device token."));
+  }
+  return { ok: true, direct: true, recipientCount: recipients.length, attemptedDeviceDeliveries: attemptedCount, successfulDeviceDeliveries: sentCount };
 }
 
 const ALLOWED_EVENTS = {
@@ -192,7 +203,7 @@ export default {
   async fetch(request, env) {
     const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return json({ ok: true });
-    if (request.method === "GET" && pathname === "/health") return json({ ok: true, service: "matiko-stadium-push-trigger", version: "2026-12-24-direct-call-push-v1", chatMessagePush: true });
+    if (request.method === "GET" && pathname === "/health") return json({ ok: true, service: "matiko-stadium-push-trigger", version: "2026-12-24-direct-call-push-v2", chatMessagePush: true });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
     const authorization = request.headers.get("Authorization") || "";
@@ -308,14 +319,19 @@ export default {
       return json({ error: "Invalid booking decision" }, 400);
     }
 
-    // Incoming calls bypass GitHub Actions when the service-account secret is
-    // configured. This removes runner startup and npm installation from call alerts.
-    if (eventType === "call_invite" && env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    // Incoming calls must use the direct FCM route. Never hide a direct-send
+    // failure behind a slow GitHub Actions fallback: return the exact reason.
+    if (eventType === "call_invite") {
+      if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+        return json({ error: "Direct call push is not configured: FIREBASE_SERVICE_ACCOUNT_JSON is missing." }, 503);
+      }
       try {
         const result = await sendCallInviteDirect(identity, eventData, env);
         return json(result, 200);
       } catch (error) {
-        console.error("Direct call push failed; falling back to GitHub workflow:", error);
+        const detail = String(error?.message || error || "Unknown direct push error").slice(0, 400);
+        console.error("Direct call push failed:", detail);
+        return json({ error: "Direct call push failed", detail, direct: true }, 502);
       }
     }
 
