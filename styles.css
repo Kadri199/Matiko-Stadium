@@ -572,3 +572,11 @@
 
 /* Decorative Captain Tsubasa animation behind the hero content only. */
 .hero{isolation:isolate}.hero-anime-player{position:absolute;z-index:1;left:3%;bottom:0;width:min(42vw,520px);height:min(34vw,390px);min-height:240px;border:0;opacity:.38;pointer-events:none;filter:saturate(.9);}.hero-content{z-index:2}.hero-pattern{z-index:0}.hero-ball{z-index:0}@media(max-width:760px){.hero-anime-player{left:-8%;bottom:0;width:78vw;height:64vw;min-height:210px;opacity:.27}}
+
+
+/* Full-panel Captain Tsubasa background animation; remove the former ball/grid decoration. */
+.hero{isolation:isolate;position:relative;overflow:hidden}
+.hero-anime-player{position:absolute!important;inset:0!important;z-index:0!important;width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;max-height:none!important;border:0!important;opacity:.62!important;pointer-events:none!important;filter:saturate(1.05)!important}
+.hero:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(5,35,26,.88) 0%,rgba(5,45,32,.58) 48%,rgba(5,35,26,.18) 100%)}
+.hero-content{position:relative;z-index:2!important}
+@media(max-width:760px){.hero-anime-player{inset:0!important;width:100%!important;height:100%!important;opacity:.48!important}.hero:after{background:linear-gradient(90deg,rgba(5,35,26,.78),rgba(5,45,32,.38))}}
