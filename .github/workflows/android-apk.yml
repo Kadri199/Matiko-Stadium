@@ -343,9 +343,28 @@ jobs:
               private void handleMatikoCallIntent(Intent intent) {
                   Uri data = intent == null ? null : intent.getData();
                   if (data == null || !data.toString().startsWith("https://kadri199.github.io/Matiko-Stadium/")) return;
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      getBridge().getWebView().post(() -> getBridge().getWebView().loadUrl(data.toString()));
-                  }
+                  final String targetUrl = data.toString();
+                  final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+                  final int[] attempts = new int[]{0};
+                  final Runnable[] retry = new Runnable[1];
+                  retry[0] = () -> {
+                      if (isFinishing()) return;
+                      com.getcapacitor.Bridge bridge = getBridge();
+                      android.webkit.WebView webView = bridge == null ? null : bridge.getWebView();
+                      if (webView == null) {
+                          if (attempts[0]++ < 40) handler.postDelayed(retry[0], 150);
+                          return;
+                      }
+                      webView.evaluateJavascript("(function(){return document.readyState})()", result -> {
+                          if (targetUrl.equals(webView.getUrl())) return;
+                          if ("\\\"complete\\\"".equals(result) || attempts[0]++ >= 40) {
+                              webView.loadUrl(targetUrl);
+                          } else {
+                              handler.postDelayed(retry[0], 150);
+                          }
+                      });
+                  };
+                  handler.post(retry[0]);
               }
               '''
               source = source.replace("}", methods + "\n}", 1)
