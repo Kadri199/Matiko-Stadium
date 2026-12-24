@@ -301,6 +301,9 @@ export default {
     if (requiredFields.some(key => !eventData[key])) {
       return json({ error: "Missing event reference" }, 400);
     }
+    if (eventType === "call_invite" && !["teamConversations", "adminConversations", "adminGroupConversations", "challenges"].includes(eventData.chatCollection)) {
+      return json({ error: "Invalid call conversation" }, 400);
+    }
     if (eventType === "booking_decision" && !["approved", "rejected"].includes(eventData.status)) {
       return json({ error: "Invalid booking decision" }, 400);
     }
