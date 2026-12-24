@@ -368,10 +368,13 @@ jobs:
                   Uri data = intent == null ? null : intent.getData();
                   if (data == null || !data.toString().startsWith("https://kadri199.github.io/Matiko-Stadium/")) return;
                   String callAction = data.getQueryParameter("callAction");
-                  if ("reject".equals(callAction)) {
-                      // A refusal must immediately clear the persistent call alert and ringtone.
+                  if ("accept".equals(callAction) || "reject".equals(callAction)) {
+                      // Tapping Accept or Reject consumes the persistent incoming-call alert.
+                      // The call itself continues in Matiko; the notification must not remain
+                      // pinned while WebRTC connects or after the app has opened.
                       getSystemService(android.app.NotificationManager.class).cancel(7319);
                       stopService(new Intent(this, MatikoCallRingtoneService.class));
+                      getSystemService(android.app.NotificationManager.class).cancel(7320);
                   }
                   final String targetUrl = data.toString();
                   final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
