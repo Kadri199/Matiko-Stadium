@@ -568,3 +568,7 @@
 .lineup-crest-preview-name{margin:0;color:#174b35;font:900 16px Cairo,sans-serif;text-align:center;overflow-wrap:anywhere}
 .lineup-crest-preview-close{position:absolute;top:6px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:#e5eee7;color:#174b35;font-size:25px;line-height:1;cursor:pointer}
 @media(max-width:600px){.lineup-crest-preview-dialog{width:92vw;padding:26px 12px 14px}.lineup-crest-preview-image{width:min(78vw,64vh);height:min(78vw,64vh)}}
+
+
+/* Decorative Captain Tsubasa animation behind the hero content only. */
+.hero{isolation:isolate}.hero-anime-player{position:absolute;z-index:1;left:3%;bottom:0;width:min(42vw,520px);height:min(34vw,390px);min-height:240px;border:0;opacity:.38;pointer-events:none;filter:saturate(.9);}.hero-content{z-index:2}.hero-pattern{z-index:0}.hero-ball{z-index:0}@media(max-width:760px){.hero-anime-player{left:-8%;bottom:0;width:78vw;height:64vw;min-height:210px;opacity:.27}}
