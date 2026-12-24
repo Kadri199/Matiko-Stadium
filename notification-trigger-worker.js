@@ -16,7 +16,13 @@ let cachedGoogleAccessToken = "";
 let cachedGoogleAccessTokenExpiry = 0;
 
 function base64Url(value) {
-  const bytes = new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
+  // JWT header/claims are JSON strings; signatures are raw Uint8Array bytes.
+  // Never JSON.stringify a typed array: that changes the signature payload.
+  const bytes = value instanceof Uint8Array
+    ? value
+    : value instanceof ArrayBuffer
+      ? new Uint8Array(value)
+      : new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
