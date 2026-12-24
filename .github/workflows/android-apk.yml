@@ -357,7 +357,7 @@ jobs:
                       }
                       webView.evaluateJavascript("(function(){return document.readyState})()", result -> {
                           if (targetUrl.equals(webView.getUrl())) return;
-                          if ("\\\"complete\\\"".equals(result) || attempts[0]++ >= 40) {
+                          if ("\"complete\"".equals(result) || attempts[0]++ >= 40) {
                               webView.loadUrl(targetUrl);
                           } else {
                               handler.postDelayed(retry[0], 150);
