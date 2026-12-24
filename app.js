@@ -124,6 +124,9 @@ async function renderBookedMatchLineups(match,host){
   if(!matchInfoBackdrop?.classList.contains("open"))return;
   host.innerHTML="";
   const field=document.createElement("div");field.className="lineup-match-field";
+  const pitchImage=document.createElement("img");pitchImage.className="lineup-rotated-pitch-image";pitchImage.alt="";pitchImage.setAttribute("aria-hidden","true");pitchImage.src="https://www.camhotel.com.tr/uploads/images/blog/futbol-saha-olculeri/futbol_sahasi.jpg";
+  const fitRotatedPitch=()=>{if(!pitchImage.naturalWidth||!pitchImage.naturalHeight)return;const w=field.clientWidth,h=field.clientHeight;if(!w||!h)return;const scale=Math.min(w/pitchImage.naturalHeight,h/pitchImage.naturalWidth);pitchImage.style.width=(pitchImage.naturalWidth*scale)+"px";pitchImage.style.height=(pitchImage.naturalHeight*scale)+"px";pitchImage.style.left="50%";pitchImage.style.top="50%";pitchImage.style.transform="translate(-50%,-50%) rotate(90deg)";};
+  pitchImage.addEventListener("load",fitRotatedPitch);field.append(pitchImage);if(typeof ResizeObserver!=="undefined"){const pitchResizeObserver=new ResizeObserver(fitRotatedPitch);pitchResizeObserver.observe(field);}
   field.append(buildLineupSide(match.teamName||match.team1||"الفريق الأول",home,"home"));
   const centreBall=document.createElement("div");centreBall.className="lineup-centre-ball";const ballImage=document.createElement("img");ballImage.src="https://cdn.gosteisalvei.com/bola-da-champions-2025-png-preview.png";ballImage.alt="UEFA Champions League football";ballImage.loading="eager";centreBall.append(ballImage);field.append(centreBall);
   field.append(buildLineupSide(match.opponentName||match.team2||"الفريق الثاني",away,"away"));
