@@ -555,21 +555,30 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       await updateDoc(callRef, { offer: { type: offer.type, sdp: offer.sdp } });
       // Best-effort push alert for recipients whose app is backgrounded or closed.
       // The live WebRTC session still starts only after the recipient opens the app.
+      const callStatusText = "جارٍ الاتصال بالمشارك...";
+      setStatus(callStatusText);
+      if (mediaUi?.state) mediaUi.state.textContent = callStatusText;
+      const pushStatusText = "جارٍ إرسال إشعار المكالمة إلى هاتف المشارك...";
+      setStatus(pushStatusText);
+      if (mediaUi?.state) mediaUi.state.textContent = pushStatusText;
       triggerMatikoNotification("call_invite", {
         chatCollection: String(basePath[0] || ""),
         chatId: String(basePath[1] || ""),
         callId: callRef.id
       }).then(result => {
         console.info("Incoming-call push result:", result);
+        const accepted = Number(result?.successfulDeviceDeliveries || 0);
+        const pushResultText = accepted > 0
+          ? "قبل Firebase إرسال الإشعار إلى " + accepted + " جهاز. إذا لم يظهر، نتحقق من استقبال Android."
+          : "لم يؤكد Firebase إرسال الإشعار إلى أي جهاز: " + JSON.stringify(result);
+        setStatus(pushResultText, accepted === 0);
+        if (mediaUi?.state) mediaUi.state.textContent = pushResultText;
       }).catch(error => {
         console.warn("Incoming-call push could not be sent directly:", error);
         const pushErrorText = "تعذر إرسال إشعار الهاتف: " + (error.message || "خطأ غير معروف");
         setStatus(pushErrorText, true);
-        // The call overlay covers the small conversation status bar, so show
-        // the push failure inside the active call window as well.
         if (mediaUi?.state) mediaUi.state.textContent = pushErrorText;
       });
-      setStatus("جارٍ الاتصال بالمشارك...");
       watchCurrentCall(callRef, true);
     } catch (error) {
       console.error("Start call failed:", error);
