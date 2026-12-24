@@ -36,9 +36,10 @@ export async function registerMatikoWebPush(user, { requestPermission = false } 
         });
         notification.onclick = () => {
           const target = payload.data?.url || "./team.html";
+          // Close before navigation so changing pages cannot interrupt dismissal.
+          notification.close();
           window.focus();
           location.href = target;
-          notification.close();
         };
       }
     });
