@@ -593,16 +593,24 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     if (currentCall || handlingIncoming) return;
     handlingIncoming = true;
     try {
-      const claimed = await runTransaction(db, async transaction => {
+      // Claim the call and use the freshest offer from the transaction snapshot.
+      // This avoids accepting with an older notification/listener snapshot.
+      const acceptedCallData = await runTransaction(db, async transaction => {
         const latest = await transaction.get(callRef);
-        if (!latest.exists() || latest.data().status !== "ringing" || latest.data().answeredByUid) return false;
-        transaction.update(callRef, { answeredByUid: user.uid, answeredByName: currentName, status: "connecting" });
-        return true;
+        if (!latest.exists()) return null;
+        const latestData = latest.data();
+        if (latestData.status !== "ringing" || latestData.answeredByUid || !latestData.offer) return null;
+        transaction.update(callRef, {
+          answeredByUid: user.uid,
+          answeredByName: currentName,
+          status: "connecting"
+        });
+        return latestData;
       });
-      if (!claimed) { incomingCard.remove(); return; }
+      if (!acceptedCallData) { incomingCard?.remove(); return; }
       currentCall = callRef;
-      await preparePeer(callRef, false, data.mediaType, data.callerName || "مشارك");
-      await currentPeer.setRemoteDescription(new RTCSessionDescription(data.offer));
+      await preparePeer(callRef, false, acceptedCallData.mediaType, acceptedCallData.callerName || "مشارك");
+      await currentPeer.setRemoteDescription(new RTCSessionDescription(acceptedCallData.offer));
       await flushRemoteCandidates();
       const answer = await currentPeer.createAnswer();
       await currentPeer.setLocalDescription(answer);
