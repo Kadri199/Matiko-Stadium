@@ -367,6 +367,12 @@ jobs:
               private void handleMatikoCallIntent(Intent intent) {
                   Uri data = intent == null ? null : intent.getData();
                   if (data == null || !data.toString().startsWith("https://kadri199.github.io/Matiko-Stadium/")) return;
+                  String callAction = data.getQueryParameter("callAction");
+                  if ("reject".equals(callAction)) {
+                      // A refusal must immediately clear the persistent call alert and ringtone.
+                      getSystemService(android.app.NotificationManager.class).cancel(7319);
+                      stopService(new Intent(this, MatikoCallRingtoneService.class));
+                  }
                   final String targetUrl = data.toString();
                   final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
                   final int[] attempts = new int[]{0};
@@ -386,7 +392,7 @@ jobs:
                               // callAction=accept is processed after Android onNewIntent.
                               if (targetUrl.equals(webView.getUrl())) webView.reload();
                               else webView.loadUrl(targetUrl);
-                              if ("accept".equals(data.getQueryParameter("callAction"))) watchMatikoCallAcceptance();
+                              if ("accept".equals(data.getQueryParameter("callAction")) || "reject".equals(data.getQueryParameter("callAction"))) watchMatikoCallAcceptance();
                           } else {
                               handler.postDelayed(retry[0], 150);
                           }
