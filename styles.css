@@ -821,3 +821,15 @@
 #approvedMatchBackdrop .lineup-half-pitch{
   background:linear-gradient(90deg,rgba(3,12,25,.12),rgba(3,12,25,.04))!important;
 }
+
+
+/* Booked-match lineup: centered Champions League ball and clean tactical player placement */
+#approvedMatchBackdrop .lineup-match-field{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr)!important;gap:0!important;direction:ltr!important}
+#approvedMatchBackdrop .lineup-player{width:58px!important;max-width:28%!important}
+#approvedMatchBackdrop .lineup-centre-ball{position:relative!important;z-index:8!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;pointer-events:none!important}
+#approvedMatchBackdrop .lineup-centre-ball img{display:block!important;width:58px!important;height:58px!important;max-width:none!important;object-fit:contain!important;filter:drop-shadow(0 3px 7px rgba(0,0,0,.55))!important}
+@media(max-width:600px){
+ #approvedMatchBackdrop .lineup-match-field{grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr)!important}
+ #approvedMatchBackdrop .lineup-player{width:45px!important;max-width:31%!important}
+ #approvedMatchBackdrop .lineup-centre-ball img{width:34px!important;height:34px!important}
+}
