@@ -768,12 +768,17 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
             console.error("Notification accept action failed:", error);
           });
         } else {
+          window.__matikoCallActionResult = "pending";
           updateDoc(callRef, { status: "rejected", rejectedAt: serverTimestamp() }).then(() => {
             card.remove();
             incomingCards.delete(change.doc.id);
             globalIncomingCards.delete(change.doc.id);
             stopIncomingRingtone(change.doc.id);
-          }).catch(error => console.error("Notification reject action failed:", error));
+            window.__matikoCallActionResult = "rejected";
+          }).catch(error => {
+            window.__matikoCallActionResult = "failed";
+            console.error("Notification reject action failed:", error);
+          });
         }
       }
     });
