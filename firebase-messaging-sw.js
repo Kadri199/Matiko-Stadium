@@ -9,6 +9,8 @@ firebase.initializeApp({
 });
 const messaging = firebase.messaging();
 self.addEventListener("notificationclick", event => {
+  // Both "Accept" and "Refuse" notification actions intentionally do the same thing:
+  // dismiss the notification and open the app. In-app call controls remain unchanged.
   event.notification.close();
   const d = event.notification.data || {};
   const target = new URL(d.url || "./team.html", self.location.href);
