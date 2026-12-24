@@ -621,7 +621,9 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       globalIncomingCards.delete(callRef.id);
       stopIncomingRingtone(callRef.id);
       setStatus("تم قبول المكالمة.");
+      if (window.__matikoCallActionResult === "pending") window.__matikoCallActionResult = "accepted";
     } catch (error) {
+      if (window.__matikoCallActionResult === "pending") window.__matikoCallActionResult = "failed";
       console.error("Accept call failed:", error);
       const acceptError = error.message || "تحقق من أذونات الجهاز.";
       await cleanupCall();
@@ -742,7 +744,11 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
         const nextQuery = actionParams.toString();
         history.replaceState({}, "", location.pathname + (nextQuery ? "?" + nextQuery : "") + location.hash);
         if (requestedAction === "accept") {
-          acceptCall(callRef, data, card).catch(error => console.error("Notification accept action failed:", error));
+          window.__matikoCallActionResult = "pending";
+          acceptCall(callRef, data, card).catch(error => {
+            window.__matikoCallActionResult = "failed";
+            console.error("Notification accept action failed:", error);
+          });
         } else {
           updateDoc(callRef, { status: "rejected", rejectedAt: serverTimestamp() }).then(() => {
             card.remove();
