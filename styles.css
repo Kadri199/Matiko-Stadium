@@ -893,3 +893,24 @@
 #approvedMatchBackdrop .lineup-centre-ball{position:relative!important;z-index:2!important}
 #approvedMatchBackdrop .lineup-player{z-index:3!important}
 #approvedMatchBackdrop .lineup-match-field:before{z-index:4!important}
+
+
+/* Final lineup pitch orientation fix: the source photo is already landscape.
+   Keep the goals at the left and right; never rotate or stretch the photo. */
+#approvedMatchBackdrop .lineup-match-field{isolation:isolate!important;background:#176b3c!important}
+#approvedMatchBackdrop .lineup-rotated-pitch-image{
+  position:absolute!important;inset:0!important;left:0!important;top:0!important;
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+  object-fit:cover!important;object-position:center!important;
+  transform:none!important;z-index:0!important;pointer-events:none!important;
+}
+#approvedMatchBackdrop .lineup-side{
+  background:transparent!important;background-image:none!important;
+}
+#approvedMatchBackdrop .lineup-half-pitch{
+  background:transparent!important;
+}
+#approvedMatchBackdrop .lineup-side-head,
+#approvedMatchBackdrop .lineup-player,
+#approvedMatchBackdrop .lineup-centre-ball{position:relative!important;z-index:3!important}
+#approvedMatchBackdrop .lineup-match-field:before{z-index:4!important}
