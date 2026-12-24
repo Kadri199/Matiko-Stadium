@@ -880,3 +880,16 @@
   background:transparent!important;
   mix-blend-mode:multiply!important;
 }
+
+
+/* Correct rotation: use the image element's natural ratio, never stretch the pitch. */
+#approvedMatchBackdrop .lineup-match-field{container-type:normal!important}
+#approvedMatchBackdrop .lineup-match-field:after{content:none!important;display:none!important}
+#approvedMatchBackdrop .lineup-rotated-pitch-image{
+  position:absolute!important;z-index:0!important;display:block!important;max-width:none!important;max-height:none!important;
+  object-fit:contain!important;pointer-events:none!important;transform-origin:center center!important;
+}
+#approvedMatchBackdrop .lineup-side,
+#approvedMatchBackdrop .lineup-centre-ball{position:relative!important;z-index:2!important}
+#approvedMatchBackdrop .lineup-player{z-index:3!important}
+#approvedMatchBackdrop .lineup-match-field:before{z-index:4!important}
