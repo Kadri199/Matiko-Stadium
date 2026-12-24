@@ -36,7 +36,7 @@ async function getGoogleAccessToken(serviceAccount) {
     exp: now + 3600
   });
   const unsigned = header + "." + claim;
-  const pem = String(serviceAccount.private_key || "").replace("-----BEGIN PRIVATE KEY-----", "").replace("-----END PRIVATE KEY-----", "").replaceAll("\\n", "").replaceAll("\\r", "").replaceAll(" ", "");
+  const pem = String(serviceAccount.private_key || "").replace("-----BEGIN PRIVATE KEY-----", "").replace("-----END PRIVATE KEY-----", "").replaceAll(String.fromCharCode(10), "").replaceAll(String.fromCharCode(13), "").replaceAll(" ", "");
   const binary = atob(pem);
   const keyBytes = Uint8Array.from(binary, char => char.charCodeAt(0));
   const key = await crypto.subtle.importKey(
