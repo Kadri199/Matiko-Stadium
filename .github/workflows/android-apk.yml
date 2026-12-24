@@ -135,7 +135,7 @@ jobs:
           import java.util.Map;
 
           public class MatikoCallMessagingService extends FirebaseMessagingService {
-              private static final String CHANNEL_ID = "matiko_incoming_calls";
+              private static final String CHANNEL_ID = "matiko_incoming_calls_v2";
               private static final int RING_NOTIFICATION_ID = 7319;
 
               @Override public void onMessageReceived(RemoteMessage message) {
