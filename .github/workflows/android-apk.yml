@@ -213,7 +213,9 @@ jobs:
                   channel.enableVibration(true);
                   channel.setVibrationPattern(new long[]{0, 500, 300, 500});
                   Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-                  channel.setSound(sound, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
+                  // The foreground ringtone service is the single audio source.
+                  // A channel ringtone as well would produce two simultaneous rings.
+                  channel.setSound(null, null);
                   manager.createNotificationChannel(channel);
               }
           }
@@ -356,9 +358,12 @@ jobs:
                           return;
                       }
                       webView.evaluateJavascript("(function(){return document.readyState})()", result -> {
-                          if (targetUrl.equals(webView.getUrl())) return;
                           if ("\\\"complete\\\"".equals(result) || attempts[0]++ >= 40) {
-                              webView.loadUrl(targetUrl);
+                              // Always reload the action URL, even when its URL is
+                              // identical to the current WebView URL. This ensures
+                              // callAction=accept is processed after Android onNewIntent.
+                              if (targetUrl.equals(webView.getUrl())) webView.reload();
+                              else webView.loadUrl(targetUrl);
                           } else {
                               handler.postDelayed(retry[0], 150);
                           }
