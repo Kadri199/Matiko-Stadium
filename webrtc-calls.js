@@ -559,7 +559,12 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
         chatCollection: String(basePath[0] || ""),
         chatId: String(basePath[1] || ""),
         callId: callRef.id
-      }).catch(error => console.warn("Incoming-call push could not be queued:", error));
+      }).then(result => {
+        console.info("Incoming-call push result:", result);
+      }).catch(error => {
+        console.warn("Incoming-call push could not be sent directly:", error);
+        setStatus("بدأ الاتصال، لكن تعذر إرسال إشعار الهاتف: " + (error.message || "خطأ غير معروف"), true);
+      });
       setStatus("جارٍ الاتصال بالمشارك...");
       watchCurrentCall(callRef, true);
     } catch (error) {
