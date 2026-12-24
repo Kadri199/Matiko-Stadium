@@ -176,6 +176,10 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     state.className = "matiko-call-state";
     state.textContent = "جارٍ الاتصال...";
     state.style.cssText = "margin:0;color:#64756b;font-size:12px";
+    const timeInfo = document.createElement("p");
+    timeInfo.className = "matiko-call-time";
+    timeInfo.textContent = "سيظهر وقت المكالمة عند الاتصال";
+    timeInfo.style.cssText = "margin:0;color:#176b4a;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums";
     const videos = document.createElement("div");
     videos.className = "matiko-call-video-grid";
     videos.style.cssText = "display:" + (mediaType === "video" ? "grid" : "none") + ";grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px";
@@ -210,13 +214,14 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     hangup.type = "button";
     hangup.textContent = "إنهاء المكالمة";
     hangup.style.cssText = "border:0;border-radius:10px;padding:11px 16px;background:#a83232;color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer";
-    panel.append(heading, state, videos, remoteAudio, playbackButton, cameraSwitch, hangup);
+    panel.append(heading, state, timeInfo, videos, remoteAudio, playbackButton, cameraSwitch, hangup);
     overlay.append(panel);
     document.body.append(overlay);
     callWindow = overlay;
     hangup.onclick = () => endCall(true);
     return {
       state,
+      timeInfo,
       remoteVideo,
       localVideo,
       remoteAudio,
@@ -264,8 +269,13 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   function startCallDurationClock() {
     if (!mediaUi || !callConnectedAt || callDurationTimer) return;
+    const connectedTime = new Date(callConnectedAt).toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit" });
     const updateClock = () => {
-      if (mediaUi) mediaUi.state.textContent = "متصل • " + formatCallDuration((Date.now() - callConnectedAt) / 1000);
+      if (!mediaUi) return;
+      mediaUi.state.textContent = "متصل";
+      if (mediaUi.timeInfo) {
+        mediaUi.timeInfo.textContent = "بدأت المكالمة " + connectedTime + " • المدة " + formatCallDuration((Date.now() - callConnectedAt) / 1000);
+      }
     };
     updateClock();
     callDurationTimer = setInterval(updateClock, 1000);
