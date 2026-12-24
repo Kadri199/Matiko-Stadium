@@ -232,8 +232,10 @@ jobs:
           public class MatikoCallActionReceiver extends BroadcastReceiver {
               @Override public void onReceive(Context context, Intent action) {
                   context.stopService(new Intent(context, MatikoCallRingtoneService.class));
-                  context.getSystemService(NotificationManager.class).cancel(7319);
                   String kind = "MATIKO_CALL_REJECT".equals(action.getAction()) ? "reject" : "accept";
+                  // Keep the notification visible while Android opens the app and
+                  // JavaScript completes the WebRTC acceptance. Reject can dismiss it immediately.
+                  if ("reject".equals(kind)) context.getSystemService(NotificationManager.class).cancel(7319);
                   Uri uri = Uri.parse(action.getStringExtra("url"))
                       .buildUpon()
                       .appendQueryParameter("incomingCall", action.getStringExtra("callId"))
@@ -326,7 +328,8 @@ jobs:
               @Override public void onResume() {
                   super.onResume();
                   isAppVisible = true;
-                  getSystemService(android.app.NotificationManager.class).cancel(7319);
+                  // Do not dismiss an incoming-call notification merely because
+                  // the activity resumed; acceptance may still be loading in WebView.
                   stopService(new Intent(this, MatikoCallRingtoneService.class));
               }
               @Override public void onPause() {
@@ -341,6 +344,29 @@ jobs:
                   super.onNewIntent(intent);
                   setIntent(intent);
                   handleMatikoCallIntent(intent);
+              }
+
+              private void watchMatikoCallAcceptance() {
+                  final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+                  final int[] attempts = new int[]{0};
+                  final Runnable[] poll = new Runnable[1];
+                  poll[0] = () -> {
+                      if (isFinishing() || attempts[0]++ >= 80) return;
+                      com.getcapacitor.Bridge bridge = getBridge();
+                      android.webkit.WebView webView = bridge == null ? null : bridge.getWebView();
+                      if (webView == null) {
+                          handler.postDelayed(poll[0], 500);
+                          return;
+                      }
+                      webView.evaluateJavascript("(function(){return window.__matikoCallActionResult || ''})()", result -> {
+                          if ("\\\"accepted\\\"".equals(result)) {
+                              getSystemService(android.app.NotificationManager.class).cancel(7319);
+                          } else if (!"\\\"failed\\\"".equals(result)) {
+                              handler.postDelayed(poll[0], 500);
+                          }
+                      });
+                  };
+                  handler.postDelayed(poll[0], 1000);
               }
               private void handleMatikoCallIntent(Intent intent) {
                   Uri data = intent == null ? null : intent.getData();
@@ -364,6 +390,7 @@ jobs:
                               // callAction=accept is processed after Android onNewIntent.
                               if (targetUrl.equals(webView.getUrl())) webView.reload();
                               else webView.loadUrl(targetUrl);
+                              if ("accept".equals(data.getQueryParameter("callAction"))) watchMatikoCallAcceptance();
                           } else {
                               handler.postDelayed(retry[0], 150);
                           }
