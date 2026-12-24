@@ -77,7 +77,7 @@ function initEditor(savedProject) {
       { id: "tablet", name: "لوحي", width: "768px", widthMedia: "992px" },
       { id: "mobile", name: "هاتف", width: "390px", widthMedia: "480px" }
     ]},
-    selectorManager: { componentFirst: true },
+    selectorManager: { componentFirst: false },
     styleManager: { sectors: [
       { name: "الألوان والخلفية", open: true, properties: ["color","background","background-color","opacity"] },
       { name: "الخط والنص", open: false, properties: ["font-family","font-size","font-weight","line-height","letter-spacing","text-align","text-decoration"] },
