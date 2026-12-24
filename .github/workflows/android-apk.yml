@@ -161,18 +161,14 @@ jobs:
                   PendingIntent fullScreen = PendingIntent.getActivity(this, callId.hashCode(), open,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-                  Intent accept = new Intent(this, MatikoCallActionReceiver.class);
-                  accept.setAction("MATIKO_CALL_ACCEPT");
-                  accept.putExtra("url", url); accept.putExtra("callId", callId);
-                  accept.putExtra("chatCollection", collection); accept.putExtra("chatId", chatId);
-                  PendingIntent acceptPending = PendingIntent.getBroadcast(this, callId.hashCode() + 1, accept,
+                  // Use Activity PendingIntents directly. Android may block a
+                  // BroadcastReceiver from launching an Activity while the app is backgrounded.
+                  Intent accept = callIntent(url, callId, collection, chatId, "accept");
+                  PendingIntent acceptPending = PendingIntent.getActivity(this, callId.hashCode() + 1, accept,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-                  Intent reject = new Intent(this, MatikoCallActionReceiver.class);
-                  reject.setAction("MATIKO_CALL_REJECT");
-                  reject.putExtra("url", url); reject.putExtra("callId", callId);
-                  reject.putExtra("chatCollection", collection); reject.putExtra("chatId", chatId);
-                  PendingIntent rejectPending = PendingIntent.getBroadcast(this, callId.hashCode() + 2, reject,
+                  Intent reject = callIntent(url, callId, collection, chatId, "reject");
+                  PendingIntent rejectPending = PendingIntent.getActivity(this, callId.hashCode() + 2, reject,
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
                   String title = data.getOrDefault("title", "📞 مكالمة واردة");
@@ -359,7 +355,7 @@ jobs:
                           return;
                       }
                       webView.evaluateJavascript("(function(){return window.__matikoCallActionResult || ''})()", result -> {
-                          if ("\\\"accepted\\\"".equals(result)) {
+                          if ("\\\"accepted\\\"".equals(result) || "\\\"rejected\\\"".equals(result)) {
                               getSystemService(android.app.NotificationManager.class).cancel(7319);
                           } else if (!"\\\"failed\\\"".equals(result)) {
                               handler.postDelayed(poll[0], 500);
