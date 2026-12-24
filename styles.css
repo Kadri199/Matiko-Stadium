@@ -833,3 +833,45 @@
  #approvedMatchBackdrop .lineup-player{width:45px!important;max-width:31%!important}
  #approvedMatchBackdrop .lineup-centre-ball img{width:34px!important;height:34px!important}
 }
+
+
+/* Restore the exact selected horizontal pitch (Football_pitch_empty.png).
+   Keep it confined to the two-team lineup field; do not use the stadium photo. */
+#approvedMatchBackdrop .lineup-match-field{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  background:#176d40!important;
+  border:1px solid rgba(255,255,255,.5)!important;
+}
+#approvedMatchBackdrop .lineup-match-field:after{
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  left:50%!important;
+  top:50%!important;
+  width:100cqh!important;
+  height:100cqw!important;
+  transform:translate(-50%,-50%) rotate(90deg)!important;
+  transform-origin:center center!important;
+  z-index:0!important;
+  pointer-events:none!important;
+  background:url("https://upload.wikimedia.org/wikipedia/commons/e/e4/Football_pitch_empty.png") center/100% 100% no-repeat!important;
+}
+#approvedMatchBackdrop .lineup-match-field:before{
+  z-index:4!important;
+  border:1px solid rgba(255,255,255,.55)!important;
+  background:transparent!important;
+}
+#approvedMatchBackdrop .lineup-side,
+#approvedMatchBackdrop .lineup-side-home,
+#approvedMatchBackdrop .lineup-side-away,
+#approvedMatchBackdrop .lineup-half-pitch{
+  background:transparent!important;
+}
+#approvedMatchBackdrop .lineup-half-pitch:before,
+#approvedMatchBackdrop .lineup-half-pitch:after{display:none!important;content:none!important}
+#approvedMatchBackdrop .lineup-centre-ball img{
+  background:transparent!important;
+  mix-blend-mode:multiply!important;
+}
