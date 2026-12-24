@@ -95,7 +95,17 @@ async function prepareAdminPushNotifications(){
       }catch(error){adminPushTokenRegistered=false;console.error("Could not save admin push token:",error);const status=$("adminPushActivationMessage");if(status)status.textContent="تعذر حفظ رمز الهاتف: "+(error?.message||"حاول مرة أخرى.");await refreshAdminPushButton();}
     });
     await PushNotifications.addListener("registrationError",async error=>{adminPushTokenRegistered=false;console.error("Admin push registration failed:",error);const status=$("adminPushActivationMessage");if(status)status.textContent="فشل تسجيل الهاتف: "+(error?.message||"خطأ غير معروف");await refreshAdminPushButton();});
-    await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
+    await PushNotifications.addListener("pushNotificationActionPerformed",async action=>{
+      // Android may leave an action-tapped call notification visible while Matiko
+      // is handling the accepted call. Remove this exact delivered notification first.
+      try {
+        const notification = action.notification;
+        if (notification?.id !== undefined && notification?.id !== null) {
+          await PushNotifications.removeDeliveredNotifications({ notifications: [{ id: notification.id }] });
+        }
+      } catch (error) {
+        console.warn("Could not dismiss tapped push notification:", error);
+      }
       const target=action.notification?.data?.url;
       if(typeof target==="string"&&(target.startsWith("/")||target.startsWith("https://kadri199.github.io/Matiko-Stadium/")))location.href=target;
     });
