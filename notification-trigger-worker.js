@@ -11,6 +11,159 @@
  */
 const OWNER_EMAIL = "afterdark706@gmail.com";
 const REPOSITORY = "Kadri199/Matiko-Stadium";
+const OWNER_UID = "hU0pqkyVYMYhBQ5GBAPHcHemph23";
+let cachedGoogleAccessToken = "";
+let cachedGoogleAccessTokenExpiry = 0;
+
+function base64Url(value) {
+  const bytes = new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+
+async function getGoogleAccessToken(serviceAccount) {
+  if (cachedGoogleAccessToken && Date.now() < cachedGoogleAccessTokenExpiry - 60000) {
+    return cachedGoogleAccessToken;
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url({ alg: "RS256", typ: "JWT" });
+  const claim = base64Url({
+    iss: serviceAccount.client_email,
+    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  });
+  const unsigned = header + "." + claim;
+  const pem = String(serviceAccount.private_key || "").replace(/-----[^-]+-----/g, "").replace(/\\s/g, "");
+  const binary = atob(pem);
+  const keyBytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  const key = await crypto.subtle.importKey(
+    "pkcs8", keyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false, ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + base64Url(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.access_token) throw new Error("Google service authentication failed: " + (result.error_description || result.error || response.status));
+  cachedGoogleAccessToken = result.access_token;
+  cachedGoogleAccessTokenExpiry = Date.now() + Number(result.expires_in || 3600) * 1000;
+  return cachedGoogleAccessToken;
+}
+
+function firestoreString(document, field) {
+  return document?.fields?.[field]?.stringValue || "";
+}
+function firestoreArray(document, field) {
+  return (document?.fields?.[field]?.arrayValue?.values || [])
+    .map(value => value.stringValue || "")
+    .filter(Boolean);
+}
+async function firestoreGet(projectId, path, token) {
+  const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) +
+    "/databases/(default)/documents/" + path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(url, { headers: { authorization: "Bearer " + token } });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Firestore read failed (" + response.status + "): " + (await response.text()).slice(0, 300));
+  return response.json();
+}
+async function firestoreList(projectId, path, token) {
+  const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(projectId) +
+    "/databases/(default)/documents/" + path.split("/").map(encodeURIComponent).join("/") + "?pageSize=1000";
+  const response = await fetch(url, { headers: { authorization: "Bearer " + token } });
+  if (!response.ok) throw new Error("Firestore token lookup failed (" + response.status + ")");
+  const result = await response.json();
+  return result.documents || [];
+}
+
+async function sendCallInviteDirect(identity, eventData, env) {
+  const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
+  if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
+    throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is missing or invalid.");
+  }
+  const token = await getGoogleAccessToken(serviceAccount);
+  const callPath = eventData.chatCollection + "/" + eventData.chatId + "/calls/" + eventData.callId;
+  const call = await firestoreGet(serviceAccount.project_id, callPath, token);
+  if (!call) throw new Error("Incoming call does not exist.");
+  if (firestoreString(call, "callerUid") !== identity.uid) throw new Error("Call sender does not match the signed-in user.");
+  if (firestoreString(call, "status") !== "ringing" || !call.fields?.offer?.mapValue) {
+    return { ok: true, skipped: true, reason: "Call is no longer ringing." };
+  }
+  const participants = [...new Set(firestoreArray(call, "participantUids"))];
+  if (!participants.includes(identity.uid)) throw new Error("Caller is not a call participant.");
+  const recipients = participants.filter(uid => uid !== identity.uid);
+  if (!recipients.length) throw new Error("Call has no other participants.");
+  if (["teamConversations", "adminConversations"].includes(eventData.chatCollection) && recipients.length !== 1) {
+    throw new Error("Direct call must have exactly one recipient.");
+  }
+
+  const callerName = firestoreString(call, "callerName") || "مشارك";
+  const mediaType = firestoreString(call, "mediaType") || "audio";
+  const title = mediaType === "video" ? "📹 مكالمة فيديو واردة" : "📞 مكالمة صوتية واردة";
+  const body = "مكالمة واردة من " + callerName;
+  const seenTokens = new Set();
+  let sentCount = 0;
+  const fcmUrl = "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(serviceAccount.project_id) + "/messages:send";
+
+  for (const uid of recipients) {
+    const tokenDocuments = await firestoreList(serviceAccount.project_id, "users/" + uid + "/deviceTokens", token);
+    for (const tokenDocument of tokenDocuments) {
+      const deviceToken = firestoreString(tokenDocument, "token") || tokenDocument.name?.split("/").pop() || "";
+      if (!deviceToken || seenTokens.has(deviceToken)) continue;
+      seenTokens.add(deviceToken);
+      const targetPage = uid === OWNER_UID ? "admin.html" : "team.html";
+      const targetUrl = "https://kadri199.github.io/Matiko-Stadium/" + targetPage;
+      const message = {
+        message: {
+          token: deviceToken,
+          data: {
+            type: "incoming_call",
+            callId: eventData.callId,
+            chatCollection: eventData.chatCollection,
+            chatId: eventData.chatId,
+            mediaType,
+            title,
+            body,
+            url: targetUrl + "?incomingCall=" + encodeURIComponent(eventData.callId) +
+              "&chatCollection=" + encodeURIComponent(eventData.chatCollection) +
+              "&chatId=" + encodeURIComponent(eventData.chatId)
+          },
+          android: { priority: "HIGH" },
+          webpush: {
+            headers: { Urgency: "high" },
+            notification: {
+              title,
+              body,
+              icon: "https://kadri199.github.io/Matiko-Stadium/favicon.png",
+              badge: "https://kadri199.github.io/Matiko-Stadium/favicon.png",
+              tag: "matiko-call-" + eventData.callId,
+              renotify: false
+            }
+          }
+        }
+      };
+      const response = await fetch(fcmUrl, {
+        method: "POST",
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: JSON.stringify(message)
+      });
+      if (response.ok) sentCount++;
+      else console.error("Direct call push failed for one token:", response.status, (await response.text()).slice(0, 300));
+    }
+  }
+  return { ok: true, direct: true, recipientCount: recipients.length, successfulDeviceDeliveries: sentCount };
+}
+
 const ALLOWED_EVENTS = {
   team_registered: "team",
   booking_requested: "team",
@@ -39,7 +192,7 @@ export default {
   async fetch(request, env) {
     const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
     if (request.method === "OPTIONS") return json({ ok: true });
-    if (request.method === "GET" && pathname === "/health") return json({ ok: true, service: "matiko-stadium-push-trigger", version: "2026-12-13-chat-push-v2", chatMessagePush: true });
+    if (request.method === "GET" && pathname === "/health") return json({ ok: true, service: "matiko-stadium-push-trigger", version: "2026-12-24-direct-call-push-v1", chatMessagePush: true });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
     const authorization = request.headers.get("Authorization") || "";
@@ -150,6 +303,17 @@ export default {
     }
     if (eventType === "booking_decision" && !["approved", "rejected"].includes(eventData.status)) {
       return json({ error: "Invalid booking decision" }, 400);
+    }
+
+    // Incoming calls bypass GitHub Actions when the service-account secret is
+    // configured. This removes runner startup and npm installation from call alerts.
+    if (eventType === "call_invite" && env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+      try {
+        const result = await sendCallInviteDirect(identity, eventData, env);
+        return json(result, 200);
+      } catch (error) {
+        console.error("Direct call push failed; falling back to GitHub workflow:", error);
+      }
     }
 
     if (!env.GITHUB_TOKEN) {
