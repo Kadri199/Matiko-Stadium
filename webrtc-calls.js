@@ -563,7 +563,11 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
         console.info("Incoming-call push result:", result);
       }).catch(error => {
         console.warn("Incoming-call push could not be sent directly:", error);
-        setStatus("بدأ الاتصال، لكن تعذر إرسال إشعار الهاتف: " + (error.message || "خطأ غير معروف"), true);
+        const pushErrorText = "تعذر إرسال إشعار الهاتف: " + (error.message || "خطأ غير معروف");
+        setStatus(pushErrorText, true);
+        // The call overlay covers the small conversation status bar, so show
+        // the push failure inside the active call window as well.
+        if (mediaUi?.state) mediaUi.state.textContent = pushErrorText;
       });
       setStatus("جارٍ الاتصال بالمشارك...");
       watchCurrentCall(callRef, true);
