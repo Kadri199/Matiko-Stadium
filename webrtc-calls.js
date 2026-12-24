@@ -178,7 +178,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     state.style.cssText = "margin:0;color:#64756b;font-size:12px";
     const timeInfo = document.createElement("p");
     timeInfo.className = "matiko-call-time";
-    timeInfo.textContent = "سيظهر وقت المكالمة عند الاتصال";
+    timeInfo.textContent = "00:00";
     timeInfo.style.cssText = "margin:0;color:#176b4a;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums";
     const videos = document.createElement("div");
     videos.className = "matiko-call-video-grid";
@@ -269,12 +269,11 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
 
   function startCallDurationClock() {
     if (!mediaUi || !callConnectedAt || callDurationTimer) return;
-    const connectedTime = new Date(callConnectedAt).toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit" });
     const updateClock = () => {
       if (!mediaUi) return;
       mediaUi.state.textContent = "متصل";
       if (mediaUi.timeInfo) {
-        mediaUi.timeInfo.textContent = "بدأت المكالمة " + connectedTime + " • المدة " + formatCallDuration((Date.now() - callConnectedAt) / 1000);
+        mediaUi.timeInfo.textContent = formatCallDuration((Date.now() - callConnectedAt) / 1000);
       }
     };
     updateClock();
@@ -678,16 +677,7 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
     const durationSeconds = connectedAt ? Math.max(1, Math.floor((Date.now() - connectedAt) / 1000)) : 0;
     if (updateRemote && ref) {
       try { await updateDoc(ref, { status: "ended", endedAt: serverTimestamp() }); } catch (error) { console.warn(error); }
-      if (connectedAt) {
-        try {
-          await addDoc(collection(db, ...basePath, "messages"), {
-            senderUid: user.uid,
-            senderName: currentName || "مشارك",
-            text: (activeMediaType === "video" ? "📹 انتهت مكالمة فيديو" : "📞 انتهت مكالمة صوتية") + " • المدة: " + formatCallDuration(durationSeconds),
-            createdAt: serverTimestamp()
-          });
-        } catch (error) { console.warn("Could not add call summary to chat:", error); }
-      }
+
     }
     await cleanupCall();
     setStatus("لا توجد مكالمة نشطة.");
