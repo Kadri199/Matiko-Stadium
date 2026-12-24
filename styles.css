@@ -835,8 +835,7 @@
 }
 
 
-/* Restore the exact selected horizontal pitch (Football_pitch_empty.png).
-   Keep it confined to the two-team lineup field; do not use the stadium photo. */
+/* Selected option 3: realistic aerial grass pitch for the two-team lineup. */
 #approvedMatchBackdrop .lineup-match-field{
   position:relative!important;
   isolation:isolate!important;
@@ -848,15 +847,10 @@
   content:""!important;
   display:block!important;
   position:absolute!important;
-  left:50%!important;
-  top:50%!important;
-  width:100cqh!important;
-  height:100cqw!important;
-  transform:translate(-50%,-50%) rotate(90deg)!important;
-  transform-origin:center center!important;
+  inset:0!important;
   z-index:0!important;
   pointer-events:none!important;
-  background:url("https://upload.wikimedia.org/wikipedia/commons/e/e4/Football_pitch_empty.png") center/100% 100% no-repeat!important;
+  background:url("https://images.unsplash.com/photo-1510526292299-20af3f62d453?auto=format&fit=crop&fm=jpg&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGZvb3RiYWxsJTIwZ3JvdW5kfGVufDB8fDB8fHww&ixlib=rb-4.1.0&q=80&w=2400") center/cover no-repeat!important;
 }
 #approvedMatchBackdrop .lineup-match-field:before{
   z-index:4!important;
