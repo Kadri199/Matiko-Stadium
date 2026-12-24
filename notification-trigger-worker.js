@@ -155,7 +155,11 @@ async function sendCallInviteDirect(identity, eventData, env) {
               icon: "https://kadri199.github.io/Matiko-Stadium/favicon.png",
               badge: "https://kadri199.github.io/Matiko-Stadium/favicon.png",
               tag: "matiko-call-" + eventData.callId,
-              renotify: false
+              renotify: false,
+              actions: [
+                { action: "open-app", title: "قبول" },
+                { action: "open-app", title: "رفض" }
+              ]
             }
           }
         }
