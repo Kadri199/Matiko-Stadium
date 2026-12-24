@@ -100,7 +100,7 @@ function buildLineupSide(name,profile,side){
     ?{goalkeeper:[6,50],defenderOne:[25,32],defenderTwo:[25,68],midfielder:[51,50],rightWing:[73,27],leftWing:[73,73],striker:[95,50]}
     :{goalkeeper:[94,50],defenderOne:[75,32],defenderTwo:[75,68],midfielder:[49,50],rightWing:[27,27],leftWing:[27,73],striker:[5,50]};
   TEAM_LINEUP_POSITIONS.forEach(([key,label])=>{
-    const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.setProperty("position","absolute","important");player.style.setProperty("left",x+"%","important");player.style.setProperty("top",y+"%","important");
+    const [x,y]=positions[key];const player=document.createElement("div");player.className="lineup-player lineup-player-"+key;player.style.setProperty("position","absolute","important");player.style.setProperty("left",x+"%","important");player.style.setProperty("top",y+"%","important");player.style.setProperty("transform","translate(-50%,-50%)","important");
     const avatar=document.createElement("span");avatar.className="lineup-player-avatar";avatar.setAttribute("role","img");avatar.setAttribute("aria-label",label);
     const face=document.createElement("img");face.src=unifiedPlayerAvatar;face.alt=label+" footballer";face.loading="lazy";face.referrerPolicy="no-referrer";
     face.onerror=()=>{avatar.classList.add("lineup-avatar-fallback");avatar.textContent="⚽";};
