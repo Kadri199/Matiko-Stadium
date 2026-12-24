@@ -580,3 +580,11 @@
 .hero:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(5,35,26,.88) 0%,rgba(5,45,32,.58) 48%,rgba(5,35,26,.18) 100%)}
 .hero-content{position:relative;z-index:2!important}
 @media(max-width:760px){.hero-anime-player{inset:0!important;width:100%!important;height:100%!important;opacity:.48!important}.hero:after{background:linear-gradient(90deg,rgba(5,35,26,.78),rgba(5,45,32,.38))}}
+
+
+/* Zoom the Tenor player inside the hero viewport so its animation fills the whole banner. */
+.hero{position:relative!important;overflow:hidden!important;isolation:isolate!important}
+.hero-anime-player{position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:180%!important;height:180%!important;min-width:180%!important;min-height:180%!important;max-width:none!important;max-height:none!important;transform:translate(-50%,-50%)!important;transform-origin:center center!important;z-index:0!important;border:0!important;opacity:.62!important;pointer-events:none!important}
+.hero:after{z-index:1!important}
+.hero-content{position:relative!important;z-index:2!important}
+@media(max-width:760px){.hero-anime-player{width:210%!important;height:210%!important;min-width:210%!important;min-height:210%!important;opacity:.5!important}}
