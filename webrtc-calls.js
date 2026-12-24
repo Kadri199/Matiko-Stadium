@@ -623,9 +623,22 @@ export function attachChatCalling({ form, basePath, participantUids = [], curren
       setStatus("تم قبول المكالمة.");
     } catch (error) {
       console.error("Accept call failed:", error);
-      setStatus("تعذر قبول المكالمة: " + (error.message || "تحقق من أذونات الجهاز."), true);
-      try { await updateDoc(callRef, { status: "ended" }); } catch (_) {}
+      const acceptError = error.message || "تحقق من أذونات الجهاز.";
       await cleanupCall();
+      // Do not kill the call when local permission/device setup fails.
+      // Restore ringing so the recipient can retry after fixing the permission.
+      try {
+        await updateDoc(callRef, {
+          status: "ringing",
+          answeredByUid: null,
+          answeredByName: null,
+          answer: null,
+          lastAcceptError: String(acceptError).slice(0, 240)
+        });
+      } catch (resetError) {
+        console.warn("Could not restore incoming call after accept failure:", resetError);
+      }
+      setStatus("لم يكتمل القبول: " + acceptError + " — بقيت المكالمة واردة ويمكن إعادة المحاولة.", true);
     } finally { handlingIncoming = false; }
   }
 
