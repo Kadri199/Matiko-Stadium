@@ -1,3 +1,7 @@
+// Activate the updated handler immediately instead of leaving it waiting behind old tabs.
+self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+
 // Run our handler before Firebase Messaging's built-in notification-click handler.
 self.addEventListener("notificationclick", event => {
   event.stopImmediatePropagation();
