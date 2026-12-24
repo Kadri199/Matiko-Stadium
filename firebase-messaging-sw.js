@@ -20,10 +20,26 @@ self.addEventListener("notificationclick", event => {
     if (d.chatId) target.searchParams.set("chatId", d.chatId);
   }
   event.waitUntil((async () => {
+    // Dismiss this call alert immediately, then open/focus Matiko.
+    const tag = event.notification.tag;
+    event.notification.close();
     const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    let opened;
     for (const client of windows) {
-      if ("focus" in client) { await client.navigate(target.href); return client.focus(); }
+      if ("focus" in client) {
+        await client.navigate(target.href);
+        opened = await client.focus();
+        break;
+      }
     }
-    return clients.openWindow(target.href);
+    if (!opened) opened = await clients.openWindow(target.href);
+
+    // Some browsers retain a notification surface briefly while navigating.
+    // Clear any remaining notification for this same call after the app opens.
+    if (tag) {
+      const remaining = await self.registration.getNotifications({ tag });
+      remaining.forEach(notification => notification.close());
+    }
+    return opened;
   })());
 });
