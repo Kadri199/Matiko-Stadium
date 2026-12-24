@@ -464,6 +464,24 @@ async function sendEventPush(eventType, data) {
       "messaging/invalid-registration-token",
       "messaging/registration-token-not-registered"
     ]);
+    // If the same native installation token is saved under multiple accounts,
+    // route its single call alert to the account that most recently registered
+    // that token (normally the account currently active on that device).
+    const callTokenOwner = new Map();
+    if (event.callId) {
+      for (const uid of recipients) {
+        const snapshot = await db.collection("users").doc(uid).collection("deviceTokens").get();
+        for (const tokenDoc of snapshot.docs) {
+          const token = String(tokenDoc.data().token || tokenDoc.id);
+          if (!token) continue;
+          const updatedAtMs = tokenDoc.data().updatedAt?.toMillis?.() || 0;
+          const previous = callTokenOwner.get(token);
+          if (!previous || updatedAtMs > previous.updatedAtMs) {
+            callTokenOwner.set(token, { uid, updatedAtMs });
+          }
+        }
+      }
+    }
 
     for (const uid of recipients) {
       const notificationRef = db.collection("notifications").doc(eventId + "_" + uid);
@@ -496,7 +514,9 @@ async function sendEventPush(eventType, data) {
         token: String(tokenDoc.data().token || tokenDoc.id)
       })).filter(item => item.token);
       const tokens = event.callId
-        ? registeredTokens.filter(item => !deliveredCallTokens.has(item.token))
+        ? registeredTokens.filter(item =>
+            callTokenOwner.get(item.token)?.uid === uid &&
+            !deliveredCallTokens.has(item.token))
         : registeredTokens;
 
       if (!tokens.length) {
