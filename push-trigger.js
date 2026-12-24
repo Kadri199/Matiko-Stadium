@@ -25,7 +25,7 @@ export async function triggerMatikoNotification(eventType, data = {}) {
   });
   if (!response.ok) {
     const result = await response.json().catch(() => ({}));
-    throw new Error(result.error || "تعذر تشغيل إرسال الإشعار.");
+    throw new Error([result.error, result.detail].filter(Boolean).join(": ") || "تعذر تشغيل إرسال الإشعار.");
   }
   return response.json();
 }
