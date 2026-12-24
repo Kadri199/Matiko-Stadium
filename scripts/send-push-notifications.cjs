@@ -453,6 +453,10 @@ async function sendEventPush(eventType, data) {
       return;
     }
     const recipients = [...new Set(event.recipients)].filter(uid => typeof uid === "string" && uid);
+    // A single physical Matiko installation can be registered under more than
+    // one account (for example, the same phone used for both team and admin).
+    // Never deliver the same incoming-call FCM token twice for one call.
+    const deliveredCallTokens = new Set();
     let successfulDeliveries = 0;
     let notificationRecords = 0;
     let noDeviceTokens = 0;
@@ -486,15 +490,27 @@ async function sendEventPush(eventType, data) {
 
       let recipientSuccess = 0;
       const tokenSnapshot = await db.collection("users").doc(uid).collection("deviceTokens").get();
-      const tokens = tokenSnapshot.docs.map(tokenDoc => ({
+      const registeredTokens = tokenSnapshot.docs.map(tokenDoc => ({
         id: tokenDoc.id,
         ref: tokenDoc.ref,
         token: String(tokenDoc.data().token || tokenDoc.id)
       })).filter(item => item.token);
+      const tokens = event.callId
+        ? registeredTokens.filter(item => !deliveredCallTokens.has(item.token))
+        : registeredTokens;
 
       if (!tokens.length) {
-        noDeviceTokens++;
-        await notificationRef.set({ pushNoDeviceTokenAt: FieldValue.serverTimestamp() }, { merge: true });
+        if (event.callId && registeredTokens.length) {
+          // This exact installation token was already notified through another
+          // account record earlier in this same call event.
+          await notificationRef.set({
+            pushSentAt: FieldValue.serverTimestamp(),
+            pushDuplicateTokenSuppressed: true
+          }, { merge: true });
+        } else {
+          noDeviceTokens++;
+          await notificationRef.set({ pushNoDeviceTokenAt: FieldValue.serverTimestamp() }, { merge: true });
+        }
         continue;
       }
 
@@ -542,6 +558,11 @@ async function sendEventPush(eventType, data) {
         });
         successfulDeliveries += response.successCount;
         recipientSuccess += response.successCount;
+        if (event.callId) {
+          response.responses.forEach((result, index) => {
+            if (result.success) deliveredCallTokens.add(batch[index].token);
+          });
+        }
         const invalidDeletes = [];
         response.responses.forEach((result, index) => {
           if (!result.success && invalidCodes.has(String(result.error && result.error.code || ""))) {
