@@ -19,7 +19,7 @@ function base64Url(value) {
   const bytes = new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
 }
 
 async function getGoogleAccessToken(serviceAccount) {
@@ -36,7 +36,7 @@ async function getGoogleAccessToken(serviceAccount) {
     exp: now + 3600
   });
   const unsigned = header + "." + claim;
-  const pem = String(serviceAccount.private_key || "").replace(/-----[^-]+-----/g, "").replace(/\\s/g, "");
+  const pem = String(serviceAccount.private_key || "").replace("-----BEGIN PRIVATE KEY-----", "").replace("-----END PRIVATE KEY-----", "").replaceAll("\\n", "").replaceAll("\\r", "").replaceAll(" ", "");
   const binary = atob(pem);
   const keyBytes = Uint8Array.from(binary, char => char.charCodeAt(0));
   const key = await crypto.subtle.importKey(
