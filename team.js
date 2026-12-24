@@ -77,7 +77,17 @@ async function prepareTeamPushNotifications(){
       showMessage("pushActivationMessage","فشل تسجيل الهاتف: "+(error?.message||"خطأ غير معروف"),true);
       await refreshTeamPushButton();
     });
-    await PushNotifications.addListener("pushNotificationActionPerformed",action=>{
+    await PushNotifications.addListener("pushNotificationActionPerformed",async action=>{
+      // Android may leave an action-tapped call notification visible while Matiko
+      // is handling the accepted call. Remove this exact delivered notification first.
+      try {
+        const notification = action.notification;
+        if (notification?.id !== undefined && notification?.id !== null) {
+          await PushNotifications.removeDeliveredNotifications({ notifications: [{ id: notification.id }] });
+        }
+      } catch (error) {
+        console.warn("Could not dismiss tapped push notification:", error);
+      }
       const target=action.notification?.data?.url;
       if(typeof target==="string"&&(target.startsWith("/")||target.startsWith("https://kadri199.github.io/Matiko-Stadium/")))location.href=target;
     });
